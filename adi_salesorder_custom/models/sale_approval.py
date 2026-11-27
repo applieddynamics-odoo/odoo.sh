@@ -1,15 +1,33 @@
-from odoo import fields, models
+# -----------------------------------------------------------------------------
+# ADI Sales Contract Review Approvals
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Maintain independent and auditable contract review approval records.
+#
+# Design principles:
+#   - Validate approval authority at ORM level.
+#   - Prevent unauthorised self-approval.
+#   - Capture and protect approval evidence.
+#   - Maintain an internal chatter audit trail.
+# -----------------------------------------------------------------------------
+
+from markupsafe import Markup
+
+from odoo import _, fields, models
+from odoo.exceptions import AccessError, UserError
 
 
 class SaleApproval(models.Model):
+    """Maintain individual contract review approval records."""
+
     _name = 'adi.sale.approval'
     _description = 'ADI Sales Approval'
     _order = 'adi_sequence, id'
     _rec_name = 'adi_approval_type_id'
 
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
     # Sales Order relationship
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
 
     adi_sale_order_id = fields.Many2one(
         comodel_name='sale.order',
@@ -20,9 +38,9 @@ class SaleApproval(models.Model):
         copy=False,
     )
 
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
     # Approval definition
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
 
     adi_approval_type_id = fields.Many2one(
         comodel_name='adi.sale.approval.type',
@@ -54,9 +72,9 @@ class SaleApproval(models.Model):
         default=False,
     )
 
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
     # Approval decision
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
 
     adi_status = fields.Selection(
         selection=[
@@ -70,9 +88,9 @@ class SaleApproval(models.Model):
         copy=False,
     )
 
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
     # Approval evidence
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
 
     adi_approved_by_id = fields.Many2one(
         comodel_name='res.users',
@@ -100,14 +118,26 @@ class SaleApproval(models.Model):
         copy=False,
     )
 
+    adi_approval_authority = fields.Selection(
+        selection=[
+            ('departmental', 'Departmental'),
+            ('ceo', 'CEO'),
+            ('coo', 'COO'),
+            ('legacy', 'Historical Approval'),
+        ],
+        string='Authority',
+        readonly=True,
+        copy=False,
+    )
+
     adi_comments = fields.Text(
         string='Comments',
         copy=False,
     )
 
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
     # Database constraints
-    # ---------------------------------------------------------
+    # -------------------------------------------------------------------------
 
     _sql_constraints = [
         (
@@ -116,3 +146,197 @@ class SaleApproval(models.Model):
             'Each approval type can only occur once per Sales Order.',
         ),
     ]
+
+    # -------------------------------------------------------------------------
+    # Approval authority validation
+    # -------------------------------------------------------------------------
+
+    def _get_approval_authority(self):
+        """
+        Determine the authority under which the current user may approve.
+
+        Executive authority takes precedence over departmental authority
+        and permits self-approval.
+        """
+
+        self.ensure_one()
+
+        user = self.env.user
+        order = self.adi_sale_order_id
+        approval_type = self.adi_approval_type_id
+
+        if not user.active or user.share:
+            raise AccessError(_(
+                "Only active internal users may approve Sales Orders."
+            ))
+
+        if not order.adi_proposal_lead_id:
+            raise UserError(_(
+                "A Proposal Lead must be assigned before "
+                "an approval can be recorded."
+            ))
+
+        # Check centrally configured executive authorities.
+        executive_authorities = self.env[
+            'adi.sale.approval.type'
+        ].sudo().search([
+            ('adi_gate', '=', 'executive'),
+            ('adi_code', 'in', ['ceo', 'coo']),
+            ('adi_authorised_user_ids', 'in', [user.id]),
+        ], order='adi_sequence, id', limit=1)
+
+        if executive_authorities:
+            return executive_authorities.adi_code
+
+        # Check departmental authority.
+        if user.id not in approval_type.sudo().adi_authorised_user_ids.ids:
+            raise AccessError(_(
+                "You are not an authorised signatory for %s."
+            ) % approval_type.adi_name)
+
+        # Departmental signatories cannot approve their own proposals.
+        if order.adi_proposal_lead_id == user:
+            raise UserError(_(
+                "You cannot approve a proposal for which you are "
+                "the Proposal Lead."
+            ))
+
+        return 'departmental'
+
+    # -------------------------------------------------------------------------
+    # Approval audit trail
+    # -------------------------------------------------------------------------
+
+    def _post_approval_note(self):
+        """Record the completed approval decision in internal chatter."""
+
+        self.ensure_one()
+
+        status_labels = dict(self._fields['adi_status'].selection)
+        authority_labels = dict(
+            self._fields['adi_approval_authority'].selection
+        )
+
+        body = Markup(
+            "<p><strong>Contract Review Approval</strong></p>"
+            "<ul>"
+            "<li>Approval: %s</li>"
+            "<li>Status: %s</li>"
+            "<li>Approved by: %s</li>"
+            "<li>Authority: %s</li>"
+            "<li>Date: %s</li>"
+            "</ul>"
+        ) % (
+            self.adi_approval_type_id.adi_name,
+            status_labels[self.adi_status],
+            self.adi_approved_by_name,
+            authority_labels[self.adi_approval_authority],
+            self.adi_approval_date.strftime('%d %b %Y'),
+        )
+
+        if self.adi_sale_order_id.adi_proposal_lead_id.id == (
+            self.adi_approved_by_id.id
+        ):
+            body += Markup(
+                "<p>Executive self-approval.</p>"
+            )
+
+        if self.adi_comments:
+            body += Markup(
+                "<p><strong>Comments:</strong> %s</p>"
+            ) % self.adi_comments
+
+        self.adi_sale_order_id.message_post(
+            body=body,
+            message_type='comment',
+            subtype_xmlid='mail.mt_note',
+        )
+
+    # -------------------------------------------------------------------------
+    # ORM overrides
+    # -------------------------------------------------------------------------
+
+    def write(self, vals):
+        """
+        Permit approval decisions and comments whilst protecting
+        approval definitions and signature evidence.
+
+        Completed decisions cannot be changed directly.
+        """
+
+        allowed_fields = {
+            'adi_status',
+            'adi_comments',
+        }
+
+        if set(vals) - allowed_fields:
+            raise AccessError(_(
+                "Approval definitions and signature evidence "
+                "cannot be modified directly."
+            ))
+
+        self.check_access_rights('write')
+        self.check_access_rule('write')
+
+        for record in self:
+
+            # Require write access to the associated Sales Order.
+            order = record.adi_sale_order_id
+            order.check_access_rights('write')
+            order.check_access_rule('write')
+
+            record_vals = dict(vals)
+
+            new_status = record_vals.get(
+                'adi_status',
+                record.adi_status,
+            )
+
+            status_changed = new_status != record.adi_status
+
+            if status_changed:
+
+                # Completed approvals require controlled reapproval.
+                if record.adi_status != 'to_review':
+                    raise UserError(_(
+                        "A completed approval cannot be changed "
+                        "directly."
+                    ))
+
+                if new_status not in ('approved', 'not_applicable'):
+                    raise UserError(_(
+                        "Invalid approval status transition."
+                    ))
+
+                if (
+                    new_status == 'not_applicable'
+                    and not record.adi_allow_not_applicable
+                ):
+                    raise UserError(_(
+                        "Not applicable is not permitted "
+                        "for this approval."
+                    ))
+
+                authority = record._get_approval_authority()
+                approval_date = fields.Date.context_today(record)
+
+                # Capture signature evidence using the current user.
+                record_vals.update({
+                    'adi_approved_by_id': self.env.uid,
+                    'adi_approved_by_name': self.env.user.name,
+                    'adi_approval_date': approval_date,
+                    'adi_approval_authority': authority,
+                    'adi_first_approval_date': (
+                        record.adi_first_approval_date
+                        or approval_date
+                    ),
+                })
+
+            # Use the parent ORM method to write validated values,
+            # including protected signature evidence.
+            super(SaleApproval, record).write(record_vals)
+
+            if status_changed:
+                record._post_approval_note()
+
+        return True
