@@ -60,6 +60,24 @@ class SaleOrder(models.Model):
     # ORM overrides
     # -------------------------------------------------------------------------
 
+    @api.model
+    def default_get(self, fields_list):
+        """
+        Default Proposal Lead to the current user when opening a new
+        quotation, independently of the standard Salesperson field.
+
+        Avoid a field-level default so that historical records are not
+        automatically populated during module installation or upgrade.
+        """
+
+        defaults = super().default_get(fields_list)
+
+        if 'adi_proposal_lead_id' in fields_list:
+            if not defaults.get('adi_proposal_lead_id'):
+                defaults['adi_proposal_lead_id'] = self.env.uid
+
+        return defaults
+
     @api.model_create_multi
     def create(self, vals_list):
         """
@@ -70,10 +88,11 @@ class SaleOrder(models.Model):
         Duplicated quotations receive independent approval records.
         """
 
-        # Default Proposal Lead only when creating a new Sales Order.
-        # Preserve any explicitly supplied value.
+        # Ensure Proposal Lead is populated when creating a Sales Order.
+        # Preserve an explicitly selected user but replace a blank value.
         for vals in vals_list:
-            vals.setdefault('adi_proposal_lead_id', self.env.uid)
+            if not vals.get('adi_proposal_lead_id'):
+                vals['adi_proposal_lead_id'] = self.env.uid
 
         orders = super().create(vals_list)
 
