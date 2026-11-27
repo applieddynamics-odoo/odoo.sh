@@ -1,12 +1,30 @@
-from odoo import _, fields, models
-from odoo.exceptions import UserError
+# -----------------------------------------------------------------------------
+# ADI Sales Approval Authorities
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Maintain departmental and executive contract review approval authorities.
+#
+# Design principles:
+#   - Maintain centrally defined approval requirements.
+#   - Separate departmental and executive approval authority.
+#   - Restrict executive nominations to Settings Administrators.
+# -----------------------------------------------------------------------------
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class SaleApprovalType(models.Model):
+    """Maintain contract review approval and authority definitions."""
+
     _name = 'adi.sale.approval.type'
     _description = 'ADI Sales Approval Type'
     _order = 'adi_sequence, id'
     _rec_name = 'adi_name'
+
+    # -------------------------------------------------------------------------
+    # Authority definitions
+    # -------------------------------------------------------------------------
 
     adi_name = fields.Char(
         string='Approval',
@@ -23,6 +41,7 @@ class SaleApprovalType(models.Model):
         selection=[
             ('proposal', 'Approval to Send'),
             ('pov', 'Final Commercial Approval'),
+            ('executive', 'Executive Authority'),
         ],
         string='Approval Gate',
         required=True,
@@ -55,6 +74,10 @@ class SaleApprovalType(models.Model):
         ],
     )
 
+    # -------------------------------------------------------------------------
+    # Data integrity
+    # -------------------------------------------------------------------------
+
     _sql_constraints = [
         (
             'adi_approval_code_unique',
@@ -63,12 +86,34 @@ class SaleApprovalType(models.Model):
         ),
     ]
 
+    @api.constrains('adi_authorised_user_ids', 'adi_gate')
+    def _check_authorised_users(self):
+        """Validate departmental and executive nominations."""
+
+        for record in self:
+            users = record.adi_authorised_user_ids.with_context(
+                active_test=False
+            )
+
+            if record.adi_gate == 'executive':
+                if len(users) > 1:
+                    raise ValidationError(_(
+                        "Only one authorised user may be assigned "
+                        "to each executive role."
+                    ))
+
+            if any(not user.active or user.share for user in users):
+                raise ValidationError(_(
+                    "Authorised signatories must be active "
+                    "internal users."
+                ))
+
     # -------------------------------------------------------------------------
-    # Configuration protection
+    # ORM overrides
     # -------------------------------------------------------------------------
 
     def write(self, vals):
-        """Allow changes to authorised signatories only."""
+        """Protect authority definitions and executive nominations."""
 
         allowed_fields = {'adi_authorised_user_ids'}
 
@@ -79,4 +124,13 @@ class SaleApprovalType(models.Model):
                 "the ADI Sales custom module."
             ))
 
-        return super().write(vals)    
+        # Executive nominations require Settings Administrator rights,
+        # independently of standard Sales Administrator permissions.
+        if any(record.adi_gate == 'executive' for record in self):
+            if not self.env.user.has_group('base.group_system'):
+                raise AccessError(_(
+                    "Only Settings Administrators may modify "
+                    "Executive Authorities."
+                ))
+
+        return super().write(vals)

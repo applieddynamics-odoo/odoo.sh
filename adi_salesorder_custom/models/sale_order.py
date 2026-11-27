@@ -96,11 +96,14 @@ class SaleOrder(models.Model):
 
         orders = super().create(vals_list)
 
-        # Retrieve the centrally configured approval definitions.
+        # Retrieve departmental approval requirements only.
+        # Executive authorities do not generate approval records.
         approval_types = self.env[
             'adi.sale.approval.type'
-        ].sudo().search([])
-
+        ].sudo().search([
+            ('adi_gate', 'in', ['proposal', 'pov']),
+        ])
+        
         # Generate independent approval records for each new order.
         approval_vals = [
             {

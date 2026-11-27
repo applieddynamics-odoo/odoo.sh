@@ -3,6 +3,8 @@
 
     <data noupdate="1">
 
+        <!-- Departmental approval requirements -->
+
         <record id="approval_type_systems"
                 model="adi.sale.approval.type">
 
@@ -47,6 +49,33 @@
             <field name="adi_gate">pov</field>
             <field name="adi_sequence">40</field>
             <field name="adi_mandatory" eval="True"/>
+            <field name="adi_allow_not_applicable" eval="False"/>
+
+        </record>
+
+        <!-- Executive authorities -->
+        <!-- These do not generate individual quotation approval records. -->
+
+        <record id="approval_type_ceo"
+                model="adi.sale.approval.type">
+
+            <field name="adi_name">CEO</field>
+            <field name="adi_code">ceo</field>
+            <field name="adi_gate">executive</field>
+            <field name="adi_sequence">50</field>
+            <field name="adi_mandatory" eval="False"/>
+            <field name="adi_allow_not_applicable" eval="False"/>
+
+        </record>
+
+        <record id="approval_type_coo"
+                model="adi.sale.approval.type">
+
+            <field name="adi_name">COO</field>
+            <field name="adi_code">coo</field>
+            <field name="adi_gate">executive</field>
+            <field name="adi_sequence">60</field>
+            <field name="adi_mandatory" eval="False"/>
             <field name="adi_allow_not_applicable" eval="False"/>
 
         </record>
