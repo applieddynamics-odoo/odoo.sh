@@ -58,7 +58,7 @@
                                    readonly="1"/>
 
                             <field name="adi_status"
-                                   readonly="adi_status != 'to_review'"
+                                   readonly="1"
                                    decoration-danger="adi_status == 'to_review'"
                                    decoration-success="adi_status == 'approved'"
                                    decoration-muted="adi_status == 'not_applicable'"/>
@@ -74,6 +74,21 @@
                                    optional="hide"/>
 
                             <field name="adi_comments"/>
+
+                            <field name="adi_allow_not_applicable"
+                                   column_invisible="True"/>
+
+                            <button name="action_approve"
+                                    type="object"
+                                    string="Approve"
+                                    class="btn btn-outline-success btn-sm"
+                                    invisible="adi_status != 'to_review'"/>
+
+                            <button name="action_not_applicable"
+                                    type="object"
+                                    string="N/A"
+                                    class="btn btn-outline-secondary btn-sm"
+                                    invisible="adi_status != 'to_review' or not adi_allow_not_applicable"/>
 
                         </tree>
 
@@ -103,7 +118,7 @@
                               editable="bottom">
 
                             <field name="adi_status"
-                                   readonly="adi_status != 'to_review'"
+                                   readonly="1"
                                    decoration-danger="adi_status == 'to_review'"
                                    decoration-success="adi_status == 'approved'"
                                    decoration-muted="adi_status == 'not_applicable'"/>
@@ -119,6 +134,12 @@
                                    optional="hide"/>
 
                             <field name="adi_comments"/>
+
+                            <button name="action_approve"
+                                    type="object"
+                                    string="Approve"
+                                    class="btn btn-outline-success btn-sm"
+                                    invisible="adi_status != 'to_review'"/>
 
                         </tree>
 
