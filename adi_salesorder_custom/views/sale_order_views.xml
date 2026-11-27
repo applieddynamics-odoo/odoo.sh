@@ -90,6 +90,17 @@
                                     class="btn btn-outline-secondary btn-sm"
                                     invisible="adi_status != 'to_review' or not adi_allow_not_applicable"/>
 
+                            <button name="action_open_reset_wizard"
+                                    type="object"
+                                    string="Reset"
+                                    class="btn btn-outline-danger btn-sm"
+                                    invisible="adi_status == 'to_review'"/>
+
+                            <button name="action_save_comments"
+                                    type="object"
+                                    string="Save Comments"
+                                    class="btn btn-outline-secondary btn-sm"/>
+
                         </tree>
 
                     </field>
@@ -140,6 +151,17 @@
                                     string="Approve"
                                     class="btn btn-outline-success btn-sm"
                                     invisible="adi_status != 'to_review'"/>
+
+                            <button name="action_open_reset_wizard"
+                                    type="object"
+                                    string="Reset"
+                                    class="btn btn-outline-danger btn-sm"
+                                    invisible="adi_status == 'to_review'"/>
+
+                            <button name="action_save_comments"
+                                    type="object"
+                                    string="Save Comments"
+                                    class="btn btn-outline-secondary btn-sm"/>
 
                         </tree>
 

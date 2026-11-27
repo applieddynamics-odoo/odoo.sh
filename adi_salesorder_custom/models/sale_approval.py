@@ -279,6 +279,173 @@ class SaleApproval(models.Model):
         return False
 
     # -------------------------------------------------------------------------
+    # Approval reset and comment actions
+    # -------------------------------------------------------------------------
+
+    def _check_reset_authority(self):
+        """Validate record access and authority to reset an approval."""
+
+        self.ensure_one()
+
+        self.check_access_rights('write')
+        self.check_access_rule('write')
+
+        order = self.adi_sale_order_id
+        order.check_access_rights('write')
+        order.check_access_rule('write')
+
+        user = self.env.user
+
+        if not user.active or user.share:
+            raise AccessError(_(
+                "Only active internal users may reset approvals."
+            ))
+
+        if self.adi_status == 'to_review':
+            raise UserError(_(
+                "This approval is already awaiting review."
+            ))
+
+        # The original signatory may reset their own approval.
+        if self.adi_approved_by_id == user:
+            return
+
+        # A currently authorised departmental signatory may reset.
+        if user.id in (
+            self.adi_approval_type_id.sudo().adi_authorised_user_ids.ids
+        ):
+            return
+
+        # Executive authorities may reset any approval.
+        executive_authority = self.env[
+            'adi.sale.approval.type'
+        ].sudo().search([
+            ('adi_gate', '=', 'executive'),
+            ('adi_code', 'in', ['ceo', 'coo']),
+            ('adi_authorised_user_ids', 'in', [user.id]),
+        ], limit=1)
+
+        if executive_authority:
+            return
+
+        raise AccessError(_(
+            "You are not authorised to reset this approval."
+        ))
+
+    def action_open_reset_wizard(self):
+        """Open the approval reset justification wizard."""
+
+        self.ensure_one()
+        self._check_reset_authority()
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Reset Approval'),
+            'res_model': 'adi.sale.approval.reset.wizard',
+            'view_mode': 'form',
+            'view_id': self.env.ref(
+                'adi_salesorder_custom.'
+                'view_sale_approval_reset_wizard_form'
+            ).id,
+            'target': 'new',
+            'context': {
+                'default_adi_approval_id': self.id,
+            },
+        }
+
+    def _reset_approval(self, reason):
+        """Reset an approval whilst preserving its audit history."""
+
+        self.ensure_one()
+        self._check_reset_authority()
+
+        reason = (reason or '').strip()
+
+        if not reason:
+            raise UserError(_(
+                "A reason must be provided to reset an approval."
+            ))
+
+        status_labels = dict(
+            self._fields['adi_status'].selection
+        )
+
+        authority_labels = dict(
+            self._fields['adi_approval_authority'].selection
+        )
+
+        # Capture previous approval evidence before clearing it.
+        body = Markup(
+            "<p><strong>Contract Review Approval Reset</strong></p>"
+            "<ul>"
+            "<li>Approval: %s</li>"
+            "<li>Previous status: %s</li>"
+            "<li>Previous approver: %s</li>"
+            "<li>Previous authority: %s</li>"
+            "<li>Previous approval date: %s</li>"
+            "<li>Reset by: %s</li>"
+            "<li>Reset date: %s</li>"
+            "<li>New status: To be reviewed</li>"
+            "</ul>"
+            "<p><strong>Reason for reset:</strong> %s</p>"
+        ) % (
+            self.adi_approval_type_id.adi_name,
+            status_labels.get(self.adi_status, ''),
+            self.adi_approved_by_name or 'Not recorded',
+            authority_labels.get(
+                self.adi_approval_authority,
+                'Not recorded',
+            ),
+            (
+                self.adi_approval_date.strftime('%d %b %Y')
+                if self.adi_approval_date
+                else 'Not recorded'
+            ),
+            self.env.user.name,
+            fields.Date.context_today(self).strftime('%d %b %Y'),
+            reason,
+        )
+
+        if self.adi_comments:
+            body += Markup(
+                "<p><strong>Existing comments:</strong> %s</p>"
+            ) % self.adi_comments
+
+        # Use the parent ORM method only after reset validation.
+        # Preserve comments and the original first approval date.
+        super(SaleApproval, self).write({
+            'adi_status': 'to_review',
+            'adi_approved_by_id': False,
+            'adi_approved_by_name': False,
+            'adi_approval_date': False,
+            'adi_approval_authority': False,
+        })
+
+        self.adi_sale_order_id.message_post(
+            body=body,
+            message_type='comment',
+            subtype_xmlid='mail.mt_note',
+        )
+
+        return True
+
+    def action_save_comments(self):
+        """Provide an explicit save action for approval comments."""
+
+        self.ensure_one()
+
+        self.check_access_rights('write')
+        self.check_access_rule('write')
+
+        order = self.adi_sale_order_id
+        order.check_access_rights('write')
+        order.check_access_rule('write')
+
+        # The standard Odoo object button saves pending form edits
+        # before executing this method.
+        return False
+
+    # -------------------------------------------------------------------------
     # ORM overrides
     # -------------------------------------------------------------------------
 
