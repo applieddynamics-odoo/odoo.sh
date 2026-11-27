@@ -1,14 +1,34 @@
 {
     'name': 'ADI Sales Order Customisations',
-    'version': '17.0.1.0.0',
+    'version': '17.0.1.1.0',
     'summary': 'ADI Sales and Contract Review process enhancements',
-    'author': 'Paul Davies',
+    'author': 'Applied Dynamics International',
     'category': 'Sales/Sales',
     'license': 'LGPL-3',
+
     'depends': [
         'sale_management',
     ],
-    'data': [],
+
+    'data': [
+        # Security and access control
+        'security/ir.model.access.csv',
+        'security/sale_approval_security.xml',
+
+        # Approval configuration
+        'data/sale_approval_type_data.xml',
+
+        # User interface
+        'views/sale_approval_type_views.xml',
+        'views/sale_order_views.xml',
+    ],
+
+    'assets': {
+        'web.assets_backend': [
+            'adi_salesorder_custom/static/src/scss/process_guidance.scss',
+        ],
+    },
+
     'installable': True,
     'application': False,
     'auto_install': False,

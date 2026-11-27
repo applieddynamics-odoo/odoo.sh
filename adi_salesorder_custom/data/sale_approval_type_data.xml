@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <data noupdate="1">
+
+        <record id="approval_type_systems"
+                model="adi.sale.approval.type">
+
+            <field name="adi_name">Systems</field>
+            <field name="adi_code">systems</field>
+            <field name="adi_gate">proposal</field>
+            <field name="adi_sequence">10</field>
+            <field name="adi_mandatory" eval="True"/>
+            <field name="adi_allow_not_applicable" eval="True"/>
+
+        </record>
+
+        <record id="approval_type_software"
+                model="adi.sale.approval.type">
+
+            <field name="adi_name">Software</field>
+            <field name="adi_code">software</field>
+            <field name="adi_gate">proposal</field>
+            <field name="adi_sequence">20</field>
+            <field name="adi_mandatory" eval="True"/>
+            <field name="adi_allow_not_applicable" eval="True"/>
+
+        </record>
+
+        <record id="approval_type_commercial"
+                model="adi.sale.approval.type">
+
+            <field name="adi_name">Commercial</field>
+            <field name="adi_code">commercial</field>
+            <field name="adi_gate">proposal</field>
+            <field name="adi_sequence">30</field>
+            <field name="adi_mandatory" eval="True"/>
+            <field name="adi_allow_not_applicable" eval="True"/>
+
+        </record>
+
+        <record id="approval_type_final_commercial"
+                model="adi.sale.approval.type">
+
+            <field name="adi_name">Final Commercial Approval</field>
+            <field name="adi_code">final_commercial</field>
+            <field name="adi_gate">pov</field>
+            <field name="adi_sequence">40</field>
+            <field name="adi_mandatory" eval="True"/>
+            <field name="adi_allow_not_applicable" eval="False"/>
+
+        </record>
+
+    </data>
+
+</odoo>

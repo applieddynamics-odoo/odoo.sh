@@ -1,0 +1,31 @@
+/* =========================================================
+   ADI standard process guidance panel.
+
+   Replicates the existing Helpdesk guidance styling.
+   Intended for consolidation into adi_common in Odoo v19.
+   ========================================================= */
+
+.adi_process_guidance {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+
+    margin-top: 0.35rem;
+    margin-bottom: 0.25rem;
+    padding: 0.45rem 0.75rem;
+
+    border-left: 3px solid #008c95;
+    background: #f8f9fa;
+
+    color: #5f6368;
+    font-size: 0.875rem;
+    font-style: italic;
+    line-height: 1.35;
+}
+
+.adi_process_guidance_icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    color: #008c95;
+    font-size: 1rem;
+}
