@@ -257,7 +257,7 @@ class SaleApproval(models.Model):
     # -------------------------------------------------------------------------
 
     def action_approve(self):
-        """Record an approval and refresh the Sales Order form."""
+        """Record an approval and refresh the approval record."""
 
         self.ensure_one()
 
@@ -265,13 +265,10 @@ class SaleApproval(models.Model):
             'adi_status': 'approved',
         })
 
-        return {
-            'type': 'ir.actions.client',
-            'tag': 'reload',
-        }
+        return False
 
     def action_not_applicable(self):
-        """Record a not applicable decision and refresh the form."""
+        """Record a not applicable decision."""
 
         self.ensure_one()
 
@@ -279,10 +276,7 @@ class SaleApproval(models.Model):
             'adi_status': 'not_applicable',
         })
 
-        return {
-            'type': 'ir.actions.client',
-            'tag': 'reload',
-        }
+        return False
 
     # -------------------------------------------------------------------------
     # ORM overrides
