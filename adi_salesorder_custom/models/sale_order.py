@@ -131,24 +131,54 @@ class SaleOrder(models.Model):
     # Contract review workflow
     # -------------------------------------------------------------------------
 
-    def _adi_check_gate(self, final=False):
+    adi_proposal_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
+    adi_confirm_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
+
+    @api.depends('adi_proposal_approval_ids.adi_status',
+                 'adi_proposal_approval_ids.adi_approved_by_id',
+                 'adi_proposal_approval_ids.adi_approved_by_name',
+                 'adi_proposal_approval_ids.adi_approval_date',
+                 'adi_proposal_approval_ids.adi_approval_authority',
+                 'adi_pov_approval_ids.adi_status',
+                 'adi_pov_approval_ids.adi_approved_by_id',
+                 'adi_pov_approval_ids.adi_approved_by_name',
+                 'adi_pov_approval_ids.adi_approval_date',
+                 'adi_pov_approval_ids.adi_approval_authority',
+                 'activity_ids.activity_type_id')
+    def _compute_adi_workflow_ready(self):
+        for order in self:
+            order.adi_proposal_ready = not order._adi_missing_gate()
+            order.adi_confirm_ready = not order._adi_missing_gate(final=True)
+
+    def _adi_missing_gate(self, final=False):
+        self.ensure_one()
+        order = self
+
         codes = ['systems', 'software', 'commercial']
         if final:
             codes.append('final_commercial')
+        lines = (order.adi_proposal_approval_ids | order.adi_pov_approval_ids)
+        missing = []
+        for code in codes:
+            line = lines.filtered(lambda r: r.adi_approval_type_id.adi_code == code)
+            if len(line) != 1 or not (
+                (line.adi_status == 'approved' or
+                 (code != 'final_commercial' and line.adi_status == 'not_applicable'
+                  and line.adi_allow_not_applicable))
+                and line.adi_approved_by_name and line.adi_approval_date
+                and line.adi_approval_authority
+                and (line.adi_approved_by_id or line.adi_approval_authority == 'legacy')
+            ):
+                missing.append(code.replace('_', ' ').title())
+        review_type = self.env.ref('adi_salesorder_custom.activity_type_revalidation', raise_if_not_found=False)
+        if final and review_type and order.sudo().activity_ids.filtered(
+            lambda a: a.activity_type_id == review_type):
+            missing.append(_('Outstanding contract review revalidation'))
+        return missing
+
+    def _adi_check_gate(self, final=False):
         for order in self:
-            lines = (order.adi_proposal_approval_ids | order.adi_pov_approval_ids)
-            missing = []
-            for code in codes:
-                line = lines.filtered(lambda r: r.adi_approval_type_id.adi_code == code)
-                if len(line) != 1 or not (
-                    (line.adi_status == 'approved' or
-                     (code != 'final_commercial' and line.adi_status == 'not_applicable'
-                      and line.adi_allow_not_applicable))
-                    and line.adi_approved_by_name and line.adi_approval_date
-                    and line.adi_approval_authority
-                    and (line.adi_approved_by_id or line.adi_approval_authority == 'legacy')
-                ):
-                    missing.append(code.replace('_', ' ').title())
+            missing = order._adi_missing_gate(final=final)
             if missing:
                 raise UserError(_('Contract review incomplete for %s: %s') %
                                 (order.name, ', '.join(missing)))
@@ -161,8 +191,12 @@ class SaleOrder(models.Model):
             raise AccessError(_('Sales access is required.'))
         if self.state not in ('draft', 'sent'):
             raise UserError(_('This action requires an open quotation.'))
-        if event in ('request', 'sent') and self.adi_proposal_lead_id != self.env.user:
+        if event in ('request', 'sent', 'revalidate') and self.adi_proposal_lead_id != self.env.user:
             raise AccessError(_('Only the Proposal Lead may perform this action.'))
+        if event == 'revalidate':
+            self._adi_check_gate()
+        if event == 'request' and not self._adi_missing_gate():
+            raise UserError(_('Proposal approvals are complete. Request revalidation instead.'))
         if event == 'sent':
             if self.state != 'draft':
                 raise UserError(_('The quotation is already marked as sent.'))
@@ -181,6 +215,9 @@ class SaleOrder(models.Model):
 
     def action_adi_request_approval(self):
         return self._adi_open_workflow('request')
+
+    def action_adi_revalidate(self):
+        return self._adi_open_workflow('revalidate')
 
     def action_adi_mark_sent(self):
         return self._adi_open_workflow('sent')

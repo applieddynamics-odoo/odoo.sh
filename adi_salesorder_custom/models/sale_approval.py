@@ -13,7 +13,7 @@
 
 from markupsafe import Markup
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
@@ -220,11 +220,8 @@ class SaleApproval(models.Model):
         body = Markup(
             "<p><strong>Contract Review Approval</strong></p>"
             "<ul>"
-            "<li>Approval: %s</li>"
-            "<li>Status: %s</li>"
-            "<li>Approved by: %s</li>"
-            "<li>Authority: %s</li>"
-            "<li>Date: %s</li>"
+            "<li>Approval: %s - %s</li>"
+            "<li>Approved by: %s - %s: %s</li>"
             "</ul>"
         ) % (
             self.adi_approval_type_id.adi_name,
@@ -256,14 +253,28 @@ class SaleApproval(models.Model):
     # Approval actions
     # -------------------------------------------------------------------------
 
+    adi_discipline_display = fields.Char(compute='_compute_adi_discipline_display')
+
+    @api.depends('adi_gate', 'adi_approval_type_id.adi_name')
+    def _compute_adi_discipline_display(self):
+        for record in self:
+            record.adi_discipline_display = ('Commercial' if record.adi_gate == 'pov'
+                                             else record.adi_approval_type_id.adi_name)
+
     def action_approve(self):
         """Record an approval and refresh the approval record."""
 
         self.ensure_one()
 
-        self.write({
-            'adi_status': 'approved',
-        })
+        if self.adi_gate == 'pov':
+            self._get_approval_authority()
+            missing = self.adi_sale_order_id._adi_missing_gate()
+            if missing:
+                return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                        'params': {'title': _('Contract Review Incomplete'),
+                                   'message': _('Complete proposal approvals first: %s') % ', '.join(missing),
+                                   'type': 'warning', 'sticky': True}}
+        self.write({'adi_status': 'approved'})
 
         return False
 
@@ -381,14 +392,8 @@ class SaleApproval(models.Model):
         body = Markup(
             "<p><strong>Contract Review Approval Reset</strong></p>"
             "<ul>"
-            "<li>Approval: %s</li>"
-            "<li>Previous status: %s</li>"
-            "<li>Previous approver: %s</li>"
-            "<li>Previous authority: %s</li>"
-            "<li>Previous approval date: %s</li>"
-            "<li>Reset by: %s</li>"
-            "<li>Reset date: %s</li>"
-            "<li>New status: To be reviewed</li>"
+            "<li>Approval: %s - Previously %s</li>"
+            "<li>Previous approval: %s - %s: %s</li>"
             "</ul>"
             "<p><strong>Reason for reset:</strong> %s</p>"
         ) % (
@@ -404,8 +409,6 @@ class SaleApproval(models.Model):
                 if self.adi_approval_date
                 else 'Not recorded'
             ),
-            self.env.user.name,
-            fields.Date.context_today(self).strftime('%d %b %Y'),
             reason,
         )
 

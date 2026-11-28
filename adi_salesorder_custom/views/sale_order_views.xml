@@ -22,17 +22,24 @@
             </xpath>
             <xpath expr="//header/button[@id='action_confirm']" position="attributes">
                 <attribute name="name">action_adi_confirm</attribute>
+                <attribute name="invisible" add="not adi_confirm_ready" separator=" or "/>
             </xpath>
             <xpath expr="//header/button[@name='action_confirm' and not(@id)]" position="attributes">
                 <attribute name="name">action_adi_confirm</attribute>
+                <attribute name="invisible" add="not adi_confirm_ready" separator=" or "/>
             </xpath>
             <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
+                <field name="adi_proposal_ready" invisible="1"/>
+                <field name="adi_confirm_ready" invisible="1"/>
                 <button name="action_adi_request_approval" type="object" string="Send for Approval"
                         groups="sales_team.group_sale_salesman"
-                        invisible="state not in ('draft', 'sent') or adi_proposal_lead_id != uid"/>
+                        invisible="state not in ('draft', 'sent') or adi_proposal_lead_id != uid or adi_proposal_ready"/>
+                <button name="action_adi_revalidate" type="object" string="Request Revalidation"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="state not in ('draft', 'sent') or adi_proposal_lead_id != uid or not adi_proposal_ready"/>
                 <button name="action_adi_mark_sent" type="object" string="Mark Quotation as Sent"
                         groups="sales_team.group_sale_salesman"
-                        invisible="state != 'draft' or adi_proposal_lead_id != uid"/>
+                        invisible="state != 'draft' or adi_proposal_lead_id != uid or not adi_proposal_ready"/>
             </xpath>
 
             <!-- Proposal ownership: independent of standard Salesperson -->
@@ -75,8 +82,7 @@
                               delete="0"
                               editable="bottom">
 
-                            <field name="adi_approval_type_id"
-                                   readonly="1"/>
+                            <field name="adi_discipline_display" string="Discipline" readonly="1" width="130px"/>
 
                             <field name="adi_status"
                                    readonly="1"
@@ -143,6 +149,7 @@
                               delete="0"
                               editable="bottom">
 
+                            <field name="adi_discipline_display" string="Discipline" readonly="1" width="130px"/>
                             <field name="adi_status"
                                    readonly="1"
                                    decoration-danger="adi_status == 'to_review'"

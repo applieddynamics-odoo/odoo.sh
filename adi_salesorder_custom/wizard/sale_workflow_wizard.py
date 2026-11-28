@@ -9,11 +9,13 @@ class SaleWorkflowWizard(models.TransientModel):
 
     adi_order_id = fields.Many2one('sale.order', required=True, readonly=True, ondelete='cascade')
     adi_event = fields.Selection([('request', 'Send for Approval'), ('sent', 'Mark Quotation as Sent'),
-                                  ('confirm', 'Confirm Sales Order')], required=True, readonly=True)
+                                  ('confirm', 'Confirm Sales Order'), ('revalidate', 'Request Revalidation')], required=True, readonly=True)
     adi_to_ids = fields.Many2many('res.users', 'adi_workflow_to_rel', 'wizard_id', 'user_id',
                                  string='To - Action required', domain=[('active', '=', True), ('share', '=', False)])
     adi_cc_ids = fields.Many2many('res.users', 'adi_workflow_cc_rel', 'wizard_id', 'user_id',
                                  string='CC - For information', domain=[('active', '=', True), ('share', '=', False)])
+    adi_review_type_ids = fields.Many2many('adi.sale.approval.type', string='Disciplines', domain=[('adi_gate', 'in', ['proposal', 'pov'])])
+    adi_due_date = fields.Date(string='Due date', default=fields.Date.context_today)
     adi_message = fields.Text(string='Additional instructions')
 
     @api.model
@@ -23,6 +25,8 @@ class SaleWorkflowWizard(models.TransientModel):
             return types.filtered(lambda t: t.adi_code in codes).mapped('adi_authorised_user_ids')
         to = self.env['res.users'].sudo().browse()
         cc = users(['ceo', 'coo', 'finance'])
+        if event == 'revalidate':
+            cc = to
         if event == 'request':
             to = users(['systems', 'software', 'commercial', 'final_commercial'])
         elif event == 'confirm':
@@ -35,7 +39,7 @@ class SaleWorkflowWizard(models.TransientModel):
 
     def _adi_subject(self):
         self.ensure_one()
-        labels = {'request': 'Proposal Approval Required', 'sent': 'Proposal Released', 'confirm': 'Sales Order Confirmed'}
+        labels = {'request': 'Proposal Approval Required', 'sent': 'Proposal Released', 'confirm': 'Sales Order Confirmed', 'revalidate': 'Request Revalidation'}
         return '%s - %s' % (self.adi_order_id.name, labels[self.adi_event])
 
     def action_execute(self):
@@ -43,6 +47,8 @@ class SaleWorkflowWizard(models.TransientModel):
         order = self.adi_order_id
         event = self.adi_event
         order._adi_check_workflow(event)
+        if event == 'revalidate':
+            return self._adi_schedule_revalidation(order)
         to = self.adi_to_ids.sudo()
         cc = self.adi_cc_ids.sudo() - to
         if event == 'confirm':
@@ -73,12 +79,55 @@ class SaleWorkflowWizard(models.TransientModel):
         body = Markup('<p>%s</p><p><a href="%s">%s</a></p>') % (messages[event], url, order.name)
         if self.adi_message:
             body += Markup('<p><strong>Additional instructions:</strong> %s</p>') % self.adi_message
+        # One linked message, with a separate email body on its delegated mail.
+        # Explicit recipients only: do not invoke follower notification fan-out.
+        partners = (to | cc).mapped('partner_id')
+        note = Markup('<p><strong>%s</strong></p>') % self._adi_subject()
+        if self.adi_message:
+            note += Markup('<p>%s</p>') % self.adi_message
+        message = self.env['mail.message'].sudo().create({
+            'model': order._name, 'res_id': order.id,
+            'subject': self._adi_subject(), 'body': note,
+            'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
+            'author_id': self.env.user.partner_id.id,
+            'partner_ids': [(6, 0, partners.ids)],
+        })
         if to_email or cc_email:
-            self.env['mail.mail'].sudo().create({'subject': self._adi_subject(), 'body_html': body,
+            mail = self.env['mail.mail'].sudo().create({
+                'mail_message_id': message.id, 'body_html': body,
                 'email_to': ','.join(to_email), 'email_cc': ','.join(cc_email),
                 'email_from': self.env.user.email_formatted or order.company_id.email_formatted,
-                'auto_delete': False})
-        note = Markup('<p><strong>%s</strong></p><p>To: %s<br/>CC: %s</p>') % (
-            self._adi_subject(), ', '.join(to_email) or 'None', ', '.join(cc_email) or 'None')
-        order.message_post(body=note + body, message_type='comment', subtype_xmlid='mail.mt_note')
+                'auto_delete': False, 'is_notification': True,
+            })
+            self.env['mail.notification'].sudo().create([
+                {'mail_message_id': message.id, 'mail_mail_id': mail.id,
+                 'res_partner_id': partner.id, 'notification_type': 'email',
+                 'notification_status': 'ready'} for partner in partners
+            ])
+        return {'type': 'ir.actions.act_window_close'}
+
+    def _adi_schedule_revalidation(self, order):
+        reason = (self.adi_message or '').strip()
+        types = self.adi_review_type_ids.sudo()
+        users = self.adi_to_ids.sudo()
+        if not reason or not types or not users or not self.adi_due_date:
+            raise UserError(_('Select disciplines, reviewers, due date and enter a reason.'))
+        if any(t.adi_gate not in ('proposal', 'pov') for t in types):
+            raise UserError(_('Select departmental approval disciplines only.'))
+        if any(not u.active or u.share for u in users):
+            raise UserError(_('Reviewers must be active internal users.'))
+        executives = self.env['adi.sale.approval.type'].sudo().search([('adi_code', 'in', ['ceo', 'coo'])]).mapped('adi_authorised_user_ids')
+        for user in users:
+            applicable = types.filtered(lambda t: user in t.adi_authorised_user_ids or user in executives)
+            if not applicable:
+                raise UserError(_('Reviewer is not authorised for the selected disciplines: %s') % user.name)
+        for t in types:
+            if not (users & (t.adi_authorised_user_ids | executives)):
+                raise UserError(_('Select an authorised reviewer for %s.') % t.adi_name)
+        for user in users:
+            applicable = types.filtered(lambda t: user in t.adi_authorised_user_ids or user in executives)
+            order.activity_schedule('adi_salesorder_custom.activity_type_revalidation',
+                user_id=user.id, date_deadline=self.adi_due_date,
+                summary=_('Contract review revalidation: %s') % ', '.join(applicable.mapped('adi_name')),
+                note=Markup('<p>%s</p>') % reason)
         return {'type': 'ir.actions.act_window_close'}
