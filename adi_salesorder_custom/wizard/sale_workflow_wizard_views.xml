@@ -1,0 +1,24 @@
+<odoo>
+    <record id="view_sale_workflow_wizard_form" model="ir.ui.view">
+        <field name="name">adi.sale.workflow.wizard.form</field>
+        <field name="model">adi.sale.workflow.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Contract Review Workflow">
+                <group>
+                    <field name="adi_order_id"/>
+                    <field name="adi_event"/>
+                    <field name="adi_to_ids" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_cc_ids" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_message"/>
+                </group>
+                <div class="alert alert-warning" invisible="adi_event != 'confirm'" role="alert">Confirmation initiates standard Sales Order processing and instructs Finance to commence invoicing. Finance must remain in the To list.</div>
+                <footer>
+                    <button name="action_execute" type="object" string="Send for Approval" class="btn-primary" invisible="adi_event != 'request'"/>
+                    <button name="action_execute" type="object" string="Mark Quotation as Sent" class="btn-primary" invisible="adi_event != 'sent'"/>
+                    <button name="action_execute" type="object" string="Confirm Sales Order" class="btn-primary" invisible="adi_event != 'confirm'"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

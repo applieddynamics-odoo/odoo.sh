@@ -80,6 +80,14 @@
 
         </record>
 
+        <record id="approval_type_finance" model="adi.sale.approval.type">
+            <field name="adi_name">Finance</field>
+            <field name="adi_code">finance</field>
+            <field name="adi_gate">executive</field>
+            <field name="adi_sequence">70</field>
+            <field name="adi_mandatory" eval="False"/>
+            <field name="adi_allow_not_applicable" eval="False"/>
+        </record>
     </data>
 
 </odoo>

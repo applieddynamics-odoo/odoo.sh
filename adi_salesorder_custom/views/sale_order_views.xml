@@ -14,6 +14,27 @@
 
         <field name="arch" type="xml">
 
+            <xpath expr="//header/button[@id='send_by_email_primary']" position="attributes">
+                <attribute name="invisible">True</attribute>
+            </xpath>
+            <xpath expr="//header/button[@id='send_by_email']" position="attributes">
+                <attribute name="invisible">True</attribute>
+            </xpath>
+            <xpath expr="//header/button[@id='action_confirm']" position="attributes">
+                <attribute name="name">action_adi_confirm</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_confirm' and not(@id)]" position="attributes">
+                <attribute name="name">action_adi_confirm</attribute>
+            </xpath>
+            <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
+                <button name="action_adi_request_approval" type="object" string="Send for Approval"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="state not in ('draft', 'sent') or adi_proposal_lead_id != uid"/>
+                <button name="action_adi_mark_sent" type="object" string="Mark Quotation as Sent"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="state != 'draft' or adi_proposal_lead_id != uid"/>
+            </xpath>
+
             <!-- Proposal ownership: independent of standard Salesperson -->
 
             <xpath expr="//group[@name='order_details']/field[@name='validity_date']"
@@ -73,7 +94,7 @@
                                    readonly="1"
                                    optional="hide"/>
 
-                            <field name="adi_comments"/>
+                            <field name="adi_comments" readonly="parent.state not in ('draft', 'sent')"/>
 
                             <field name="adi_allow_not_applicable"
                                    column_invisible="True"/>
@@ -82,25 +103,19 @@
                                     type="object"
                                     string="Approve"
                                     class="btn btn-outline-success btn-sm"
-                                    invisible="adi_status != 'to_review'"/>
+                                    invisible="parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
 
                             <button name="action_not_applicable"
                                     type="object"
                                     string="N/A"
                                     class="btn btn-outline-secondary btn-sm"
-                                    invisible="adi_status != 'to_review' or not adi_allow_not_applicable"/>
+                                    invisible="parent.state not in ('draft', 'sent') or adi_status != 'to_review' or not adi_allow_not_applicable"/>
 
                             <button name="action_open_reset_wizard"
                                     type="object"
                                     string="Reset"
                                     class="btn btn-outline-danger btn-sm"
-                                    invisible="adi_status == 'to_review'"/>
-
-                            <button name="action_save_comments"
-                                    type="object"
-                                    string="Save Comments"
-                                    class="btn btn-outline-secondary btn-sm"/>
-
+                                    invisible="parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>
@@ -144,25 +159,19 @@
                                    readonly="1"
                                    optional="hide"/>
 
-                            <field name="adi_comments"/>
+                            <field name="adi_comments" readonly="parent.state not in ('draft', 'sent')"/>
 
                             <button name="action_approve"
                                     type="object"
                                     string="Approve"
                                     class="btn btn-outline-success btn-sm"
-                                    invisible="adi_status != 'to_review'"/>
+                                    invisible="parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
 
                             <button name="action_open_reset_wizard"
                                     type="object"
                                     string="Reset"
                                     class="btn btn-outline-danger btn-sm"
-                                    invisible="adi_status == 'to_review'"/>
-
-                            <button name="action_save_comments"
-                                    type="object"
-                                    string="Save Comments"
-                                    class="btn btn-outline-secondary btn-sm"/>
-
+                                    invisible="parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>

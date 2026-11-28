@@ -11,7 +11,9 @@
 #   - Maintain independent and auditable approval records.
 # -----------------------------------------------------------------------------
 
-from odoo import api, fields, models
+from markupsafe import Markup
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
 
 
 class SaleOrder(models.Model):
@@ -125,3 +127,81 @@ class SaleOrder(models.Model):
             self.env['adi.sale.approval'].sudo().create(approval_vals)
 
         return orders
+    # -------------------------------------------------------------------------
+    # Contract review workflow
+    # -------------------------------------------------------------------------
+
+    def _adi_check_gate(self, final=False):
+        codes = ['systems', 'software', 'commercial']
+        if final:
+            codes.append('final_commercial')
+        for order in self:
+            lines = (order.adi_proposal_approval_ids | order.adi_pov_approval_ids)
+            missing = []
+            for code in codes:
+                line = lines.filtered(lambda r: r.adi_approval_type_id.adi_code == code)
+                if len(line) != 1 or not (
+                    (line.adi_status == 'approved' or
+                     (code != 'final_commercial' and line.adi_status == 'not_applicable'
+                      and line.adi_allow_not_applicable))
+                    and line.adi_approved_by_name and line.adi_approval_date
+                    and line.adi_approval_authority
+                    and (line.adi_approved_by_id or line.adi_approval_authority == 'legacy')
+                ):
+                    missing.append(code.replace('_', ' ').title())
+            if missing:
+                raise UserError(_('Contract review incomplete for %s: %s') %
+                                (order.name, ', '.join(missing)))
+
+    def _adi_check_workflow(self, event):
+        self.ensure_one()
+        self.check_access_rights('write')
+        self.check_access_rule('write')
+        if not self.env.user.has_group('sales_team.group_sale_salesman'):
+            raise AccessError(_('Sales access is required.'))
+        if self.state not in ('draft', 'sent'):
+            raise UserError(_('This action requires an open quotation.'))
+        if event in ('request', 'sent') and self.adi_proposal_lead_id != self.env.user:
+            raise AccessError(_('Only the Proposal Lead may perform this action.'))
+        if event == 'sent':
+            if self.state != 'draft':
+                raise UserError(_('The quotation is already marked as sent.'))
+            self._adi_check_gate()
+        if event == 'confirm':
+            self._adi_check_gate(final=True)
+
+    def _adi_open_workflow(self, event):
+        self._adi_check_workflow(event)
+        wizard = self.env['adi.sale.workflow.wizard'].create(
+            self.env['adi.sale.workflow.wizard']._adi_defaults(self, event))
+        return {'type': 'ir.actions.act_window', 'name': wizard._adi_subject(),
+                'res_model': wizard._name, 'res_id': wizard.id,
+                'view_mode': 'form', 'target': 'new',
+                'context': dict(self.env.context, validate_analytic=True)}
+
+    def action_adi_request_approval(self):
+        return self._adi_open_workflow('request')
+
+    def action_adi_mark_sent(self):
+        return self._adi_open_workflow('sent')
+
+    def action_adi_confirm(self):
+        return self._adi_open_workflow('confirm')
+
+    def action_quotation_sent(self):
+        for order in self:
+            order._adi_check_workflow('sent')
+        return super().action_quotation_sent()
+
+    def action_confirm(self):
+        for order in self:
+            order._adi_check_workflow('confirm')
+        return super().action_confirm()
+
+    def write(self, vals):
+        # Guard direct state writes as well as standard action methods.
+        if vals.get('state') in ('sent', 'sale'):
+            for order in self:
+                if order.state != vals['state']:
+                    order._adi_check_workflow('confirm' if vals['state'] == 'sale' else 'sent')
+        return super().write(vals)

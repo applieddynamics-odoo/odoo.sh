@@ -301,6 +301,9 @@ class SaleApproval(models.Model):
                 "Only active internal users may reset approvals."
             ))
 
+        if self.adi_sale_order_id.state not in ('draft', 'sent'):
+            raise UserError(_("Approvals are locked outside open quotations."))
+
         if self.adi_status == 'to_review':
             raise UserError(_(
                 "This approval is already awaiting review."
@@ -412,13 +415,14 @@ class SaleApproval(models.Model):
             ) % self.adi_comments
 
         # Use the parent ORM method only after reset validation.
-        # Preserve comments and the original first approval date.
+        # Clear comments and preserve the original first approval date.
         super(SaleApproval, self).write({
             'adi_status': 'to_review',
             'adi_approved_by_id': False,
             'adi_approved_by_name': False,
             'adi_approval_date': False,
             'adi_approval_authority': False,
+            'adi_comments': False,
         })
 
         self.adi_sale_order_id.message_post(
@@ -428,22 +432,6 @@ class SaleApproval(models.Model):
         )
 
         return True
-
-    def action_save_comments(self):
-        """Provide an explicit save action for approval comments."""
-
-        self.ensure_one()
-
-        self.check_access_rights('write')
-        self.check_access_rule('write')
-
-        order = self.adi_sale_order_id
-        order.check_access_rights('write')
-        order.check_access_rule('write')
-
-        # The standard Odoo object button saves pending form edits
-        # before executing this method.
-        return False
 
     # -------------------------------------------------------------------------
     # ORM overrides
@@ -478,6 +466,9 @@ class SaleApproval(models.Model):
             order.check_access_rights('write')
             order.check_access_rule('write')
 
+            if order.state not in ('draft', 'sent'):
+                raise UserError(_("Approvals are locked outside open quotations."))
+
             record_vals = dict(vals)
 
             new_status = record_vals.get(
@@ -509,6 +500,9 @@ class SaleApproval(models.Model):
                         "Not applicable is not permitted "
                         "for this approval."
                     ))
+
+                if record.adi_gate == 'pov':
+                    order._adi_check_gate()
 
                 authority = record._get_approval_authority()
                 approval_date = fields.Date.context_today(record)
