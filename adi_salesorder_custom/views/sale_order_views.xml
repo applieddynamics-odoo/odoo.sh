@@ -29,7 +29,7 @@
                 <attribute name="invisible" add="not adi_confirm_ready" separator=" or "/>
             </xpath>
             <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
-                <field name="adi_proposal_ready" invisible="1"/>
+                <field name="adi_proposal_ready" invisible="1"/><field name="adi_review_started" invisible="1"/>
                 <field name="adi_confirm_ready" invisible="1"/>
                 <button name="action_adi_request_approval" type="object" string="Send for Approval"
                         groups="sales_team.group_sale_salesman"
@@ -58,6 +58,7 @@
                       name="adi_approvals"
                       groups="sales_team.group_sale_salesman">
 
+                    <div class="adi_process_guidance" invisible="adi_review_started or state not in ('draft', 'sent')">The Proposal Lead must Send for Approval before approvals can be recorded.</div>
                     <!-- Proposal approvals -->
 
                     <separator string="Approval to Send"/>
@@ -78,7 +79,7 @@
                     <field name="adi_proposal_approval_ids"
                            nolabel="1">
 
-                        <tree create="0"
+                        <tree class="adi_approval_table" create="0"
                               delete="0"
                               editable="bottom">
 
@@ -109,23 +110,39 @@
                                     type="object"
                                     string="Approve"
                                     class="btn btn-outline-success btn-sm"
-                                    invisible="parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
+                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
 
                             <button name="action_not_applicable"
                                     type="object"
                                     string="N/A"
                                     class="btn btn-outline-secondary btn-sm"
-                                    invisible="parent.state not in ('draft', 'sent') or adi_status != 'to_review' or not adi_allow_not_applicable"/>
+                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review' or not adi_allow_not_applicable"/>
 
                             <button name="action_open_reset_wizard"
                                     type="object"
                                     string="Reset"
                                     class="btn btn-outline-danger btn-sm"
-                                    invisible="parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
+                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>
 
+                    <separator string="Purchase Order Verification (POV)"/>
+                    <div class="adi_process_guidance">Verify commercial alignment and deliverability. Outstanding delivery actions may remain open after acceptance.</div>
+                    <group>
+                        <field name="adi_pov_completed" readonly="1"/>
+                        <field name="adi_pov_completed_by_id" readonly="1" invisible="not adi_pov_completed"/>
+                        <field name="adi_pov_completed_date" readonly="1" invisible="not adi_pov_completed"/>
+                        <field name="adi_pov_material" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <field name="adi_pov_capacity" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <field name="adi_pov_risk" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <field name="adi_pov_commercial" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                    </group>
+                    <div>
+                        <button name="action_adi_pov_action" type="object" string="Add POV Action" class="btn-secondary" invisible="state != 'sent' or adi_proposal_lead_id != uid"/>
+                        <button name="action_adi_complete_pov" type="object" string="Complete POV" class="btn-primary" invisible="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <button name="action_adi_reset_pov" type="object" string="Reset POV" class="btn-outline-danger" invisible="state != 'sent' or not adi_pov_completed or adi_proposal_lead_id != uid"/>
+                    </div>
                     <!-- Final Commercial Approval -->
 
                     <separator string="Final Commercial Approval"/>
@@ -145,7 +162,7 @@
                     <field name="adi_pov_approval_ids"
                            nolabel="1">
 
-                        <tree create="0"
+                        <tree class="adi_approval_table" create="0"
                               delete="0"
                               editable="bottom">
 
@@ -172,13 +189,13 @@
                                     type="object"
                                     string="Approve"
                                     class="btn btn-outline-success btn-sm"
-                                    invisible="parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
+                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
 
                             <button name="action_open_reset_wizard"
                                     type="object"
                                     string="Reset"
                                     class="btn btn-outline-danger btn-sm"
-                                    invisible="parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
+                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>

@@ -14,6 +14,7 @@
                     <field name="adi_message" required="adi_event == 'revalidate'"/>
                 </group>
                 <div class="alert alert-warning" invisible="adi_event != 'confirm'" role="alert">Confirmation initiates standard Sales Order processing and instructs Finance to commence invoicing. Finance must remain in the To list.</div>
+                <group invisible="adi_event != 'confirm' or not adi_pov_action_summary"><field name="adi_pov_action_summary" readonly="1"/><field name="adi_ack_pov"/></group>
                 <footer>
                     <button name="action_execute" type="object" string="Send for Approval" class="btn-primary" invisible="adi_event != 'request'"/>
                     <button name="action_execute" type="object" string="Mark Quotation as Sent" class="btn-primary" invisible="adi_event != 'sent'"/>

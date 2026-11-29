@@ -1,0 +1,33 @@
+from markupsafe import Markup
+from odoo import _, fields, models
+from odoo.exceptions import UserError
+
+class SalePovWizard(models.TransientModel):
+    _name = 'adi.sale.pov.wizard'
+    _description = 'ADI POV Action or Reset'
+
+    adi_order_id = fields.Many2one('sale.order', required=True, readonly=True)
+    adi_mode = fields.Selection([('action','Add Action'),('reset','Reset POV')], required=True, readonly=True)
+    adi_area = fields.Selection([('material','Material'),('capacity','Capacity'),('risk','Risk'),('commercial','Commercial'),('general','General')], default='general')
+    adi_summary = fields.Char(string='Action summary')
+    adi_user_id = fields.Many2one('res.users', string='Assigned to', domain=[('active','=',True),('share','=',False)])
+    adi_due_date = fields.Date(default=fields.Date.context_today)
+    adi_reason = fields.Text(string='Details / reason', required=True)
+
+    def action_execute(self):
+        self.ensure_one()
+        order = self.adi_order_id
+        order._adi_check_pov_user()
+        reason = (self.adi_reason or '').strip()
+        if not reason:
+            raise UserError(_('Enter details or a reset reason.'))
+        if self.adi_mode == 'reset':
+            order._adi_reset_pov(reason)
+        else:
+            user = self.adi_user_id
+            if not user or not user.active or user.share or not self.adi_due_date or not (self.adi_summary or '').strip():
+                raise UserError(_('Enter an action, internal assignee and due date.'))
+            order.with_user(user).check_access_rights('read')
+            order.with_user(user).check_access_rule('read')
+            order.activity_schedule('adi_salesorder_custom.activity_type_pov', user_id=user.id, date_deadline=self.adi_due_date, summary=self.adi_summary, note=Markup('<p>%s: %s</p>') % (dict(self._fields['adi_area'].selection).get(self.adi_area,''), reason))
+        return {'type':'ir.actions.act_window_close'}

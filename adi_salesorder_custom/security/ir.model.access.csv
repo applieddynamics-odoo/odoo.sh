@@ -5,3 +5,4 @@ access_adi_sale_approval_user,ADI Sales Approval User,model_adi_sale_approval,sa
 access_adi_sale_approval_type_system,ADI Sales Approval Type Settings Administrator,model_adi_sale_approval_type,base.group_system,1,1,0,0
 access_adi_sale_approval_reset_wizard,ADI Sales Approval Reset Wizard,model_adi_sale_approval_reset_wizard,sales_team.group_sale_salesman,1,1,1,1
 access_adi_sale_workflow_wizard,ADI Sales Workflow Wizard,model_adi_sale_workflow_wizard,sales_team.group_sale_salesman,1,1,1,1
+access_adi_sale_pov_wizard,ADI POV Wizard,model_adi_sale_pov_wizard,sales_team.group_sale_salesman,1,1,1,1

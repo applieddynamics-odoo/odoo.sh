@@ -131,10 +131,21 @@ class SaleOrder(models.Model):
     # Contract review workflow
     # -------------------------------------------------------------------------
 
+
+    adi_review_started = fields.Datetime(copy=False, readonly=True)
+    adi_review_started_by_id = fields.Many2one("res.users", copy=False, readonly=True)
+    adi_pov_completed = fields.Boolean(copy=False, readonly=True)
+    adi_pov_completed_by_id = fields.Many2one("res.users", copy=False, readonly=True)
+    adi_pov_completed_date = fields.Date(copy=False, readonly=True)
+    adi_pov_material = fields.Boolean(string='Material price and availability verified', copy=False)
+    adi_pov_capacity = fields.Boolean(string='Departmental load and capacity assessed', copy=False)
+    adi_pov_risk = fields.Boolean(string='Risk assessment is current', copy=False)
+    adi_pov_commercial = fields.Boolean(string='Commercial terms verified', copy=False)
+
     adi_proposal_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
     adi_confirm_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
 
-    @api.depends('adi_proposal_approval_ids.adi_status',
+    @api.depends('adi_review_started', 'adi_pov_completed', 'state', 'adi_proposal_approval_ids.adi_status',
                  'adi_proposal_approval_ids.adi_approved_by_id',
                  'adi_proposal_approval_ids.adi_approved_by_name',
                  'adi_proposal_approval_ids.adi_approval_date',
@@ -159,6 +170,10 @@ class SaleOrder(models.Model):
             codes.append('final_commercial')
         lines = (order.adi_proposal_approval_ids | order.adi_pov_approval_ids)
         missing = []
+        if not order.adi_review_started:
+            missing.append(_("Send for Approval has not been completed"))
+        if final and (not order.adi_pov_completed or order.state != "sent"):
+            missing.append(_("Purchase Order Verification"))
         for code in codes:
             line = lines.filtered(lambda r: r.adi_approval_type_id.adi_code == code)
             if len(line) != 1 or not (
@@ -235,7 +250,71 @@ class SaleOrder(models.Model):
             order._adi_check_workflow('confirm')
         return super().action_confirm()
 
+
+    def _adi_start_review(self):
+        self._adi_check_workflow('request')
+        if not self.adi_review_started:
+            super(SaleOrder, self).write({'adi_review_started': fields.Datetime.now(), 'adi_review_started_by_id': self.env.uid})
+
+    def _adi_check_pov_user(self):
+        self.ensure_one()
+        self.check_access_rights('write')
+        self.check_access_rule('write')
+        if self.state != 'sent' or self.adi_proposal_lead_id != self.env.user:
+            raise UserError(_('POV requires the Proposal Lead and a sent quotation.'))
+
+    def _adi_check_pov(self):
+        self._adi_check_gate()
+        if self.state != 'sent' or not self.adi_pov_completed:
+            raise UserError(_('Complete Purchase Order Verification first.'))
+
+    def action_adi_complete_pov(self):
+        self._adi_check_pov_user()
+        self._adi_check_gate()
+        if self.adi_pov_completed:
+            raise UserError(_('POV is already complete.'))
+        names = ['adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial']
+        if not all(self[name] for name in names):
+            raise UserError(_('Complete all four POV checks.'))
+        super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self)})
+        self.message_post(body=Markup('<p><strong>Purchase Order Verification - Complete</strong></p><ul>') + Markup('').join(Markup('<li>%s</li>') % self._fields[n].string for n in names) + Markup('</ul>'), subtype_xmlid='mail.mt_note')
+        return False
+
+    def _adi_pov_actions(self):
+        self.ensure_one()
+        return self.sudo().activity_ids.filtered(lambda a: a.activity_type_id == self.env.ref('adi_salesorder_custom.activity_type_pov'))
+
+    def action_adi_pov_action(self):
+        self._adi_check_pov_user()
+        return self._adi_open_pov_wizard('action')
+
+    def action_adi_reset_pov(self):
+        self._adi_check_pov_user()
+        return self._adi_open_pov_wizard('reset')
+
+    def _adi_open_pov_wizard(self, mode):
+        wizard = self.env['adi.sale.pov.wizard'].create({'adi_order_id': self.id, 'adi_mode': mode, 'adi_user_id': self.env.uid})
+        return {'type': 'ir.actions.act_window', 'res_model': wizard._name, 'res_id': wizard.id, 'view_mode': 'form', 'target': 'new', 'name': _('Purchase Order Verification')}
+
+    def _adi_reset_pov(self, reason):
+        self._adi_check_pov_user()
+        if not self.adi_pov_completed or not reason.strip():
+            raise UserError(_('Completed POV and a reset reason are required.'))
+        for line in self.adi_pov_approval_ids.filtered(lambda r: r.adi_status != 'to_review'):
+            line._reset_approval(reason, pov_reset=True)
+        self.message_post(body=Markup('<p><strong>POV Reset</strong></p><p>Previous verification: %s - %s</p><p>Reason: %s</p>') % (self.adi_pov_completed_by_id.name, self.adi_pov_completed_date.strftime('%d %b %Y'), reason), subtype_xmlid='mail.mt_note')
+        super(SaleOrder, self).write(dict.fromkeys(['adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date','adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'], False))
+
     def write(self, vals):
+        protected = {'adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
+        if protected.intersection(vals):
+            raise AccessError(_('Workflow evidence cannot be edited directly.'))
+        if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):
+            for order in self:
+                order._adi_check_pov_user()
+                if order.adi_pov_completed:
+                    raise UserError(_('Reset POV before editing checks.'))
+
         # Guard direct state writes as well as standard action methods.
         if vals.get('state') in ('sent', 'sale'):
             for order in self:

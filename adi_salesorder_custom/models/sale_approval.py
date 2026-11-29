@@ -269,6 +269,8 @@ class SaleApproval(models.Model):
         if self.adi_gate == 'pov':
             self._get_approval_authority()
             missing = self.adi_sale_order_id._adi_missing_gate()
+            if not self.adi_sale_order_id.adi_pov_completed or self.adi_sale_order_id.state != "sent":
+                missing.append(_("Purchase Order Verification"))
             if missing:
                 return {'type': 'ir.actions.client', 'tag': 'display_notification',
                         'params': {'title': _('Contract Review Incomplete'),
@@ -367,11 +369,16 @@ class SaleApproval(models.Model):
             },
         }
 
-    def _reset_approval(self, reason):
+    def _reset_approval(self, reason, pov_reset=False):
         """Reset an approval whilst preserving its audit history."""
 
         self.ensure_one()
-        self._check_reset_authority()
+        if pov_reset:
+            self.adi_sale_order_id._adi_check_pov_user()
+            if self.adi_gate != "pov":
+                raise AccessError(_("Only final approval can be reset through POV."))
+        else:
+            self._check_reset_authority()
 
         reason = (reason or '').strip()
 
@@ -482,6 +489,8 @@ class SaleApproval(models.Model):
             status_changed = new_status != record.adi_status
 
             if status_changed:
+                if not order.adi_review_started:
+                    raise UserError(_("Send for Approval must be completed first."))
 
                 # Completed approvals require controlled reapproval.
                 if record.adi_status != 'to_review':
@@ -505,7 +514,7 @@ class SaleApproval(models.Model):
                     ))
 
                 if record.adi_gate == 'pov':
-                    order._adi_check_gate()
+                    order._adi_check_pov()
 
                 authority = record._get_approval_authority()
                 approval_date = fields.Date.context_today(record)

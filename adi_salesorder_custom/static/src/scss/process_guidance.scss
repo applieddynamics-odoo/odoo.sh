@@ -29,3 +29,9 @@
     color: #008c95;
     font-size: 1rem;
 }
+.adi_approval_table table { table-layout: fixed !important; width: 100%; }
+.adi_approval_table th[data-name="adi_discipline_display"] { width: 18% !important; }
+.adi_approval_table th[data-name="adi_status"] { width: 17% !important; }
+.adi_approval_table th[data-name="adi_approved_by_name"] { width: 15% !important; }
+.adi_approval_table th[data-name="adi_approval_date"] { width: 15% !important; }
+.adi_approval_table th[data-name="adi_comments"] { width: 20% !important; }

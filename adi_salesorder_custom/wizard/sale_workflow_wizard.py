@@ -18,6 +18,20 @@ class SaleWorkflowWizard(models.TransientModel):
     adi_due_date = fields.Date(string='Due date', default=fields.Date.context_today)
     adi_message = fields.Text(string='Additional instructions')
 
+    adi_ack_pov = fields.Boolean(string='I acknowledge outstanding POV actions and agree to proceed')
+    adi_pov_action_summary = fields.Text(compute='_compute_pov_actions')
+
+    @api.depends('adi_order_id', 'adi_order_id.activity_ids')
+    def _compute_pov_actions(self):
+        for wizard in self:
+            wizard.adi_pov_action_summary = '\n'.join('%s - %s - %s' % (a.summary, a.user_id.name, a.date_deadline.strftime('%d %b %Y')) for a in wizard.adi_order_id._adi_pov_actions()) if wizard.adi_order_id else False
+
+    @api.onchange('adi_review_type_ids')
+    def _onchange_reviewers(self):
+        if self.adi_event == 'revalidate':
+            lines = self.adi_order_id.adi_proposal_approval_ids | self.adi_order_id.adi_pov_approval_ids
+            self.adi_to_ids = lines.filtered(lambda l: l.adi_approval_type_id in self.adi_review_type_ids).mapped('adi_approved_by_id').filtered(lambda u: u.active and not u.share)
+
     @api.model
     def _adi_defaults(self, order, event):
         types = self.env['adi.sale.approval.type'].sudo().search([])
@@ -68,7 +82,11 @@ class SaleWorkflowWizard(models.TransientModel):
             return result
         to_email = addresses(to)
         cc_email = [e for e in addresses(cc) if e not in to_email]
+        if event == 'request':
+            order._adi_start_review()
         if event == 'confirm':
+            if order._adi_pov_actions() and not self.adi_ack_pov:
+                raise UserError(_('Acknowledge outstanding POV actions before confirmation.'))
             order.with_context(validate_analytic=True, send_email=False).action_confirm()
         elif event == 'sent':
             order.with_context(validate_analytic=True).action_quotation_sent()
@@ -82,7 +100,9 @@ class SaleWorkflowWizard(models.TransientModel):
         # One linked message, with a separate email body on its delegated mail.
         # Explicit recipients only: do not invoke follower notification fan-out.
         partners = (to | cc).mapped('partner_id')
-        note = Markup('<p><strong>%s</strong></p>') % self._adi_subject()
+        note = Markup('<p>%s</p>') % {'request': 'Internal approval requested.', 'sent': 'External release recorded.', 'confirm': 'Finance instructed to commence invoicing.'}[event]
+        if event == 'confirm' and self.adi_pov_action_summary:
+            note += Markup('<p>Outstanding POV actions acknowledged:</p><pre>%s</pre>') % self.adi_pov_action_summary
         if self.adi_message:
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({

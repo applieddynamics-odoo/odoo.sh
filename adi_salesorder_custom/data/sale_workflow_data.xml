@@ -6,4 +6,5 @@
         <field name="name">Contract Review Revalidation</field>
         <field name="res_model">sale.order</field>
     </record>
+    <record id="activity_type_pov" model="mail.activity.type"><field name="name">POV Action</field><field name="res_model">sale.order</field></record>
 </odoo>
