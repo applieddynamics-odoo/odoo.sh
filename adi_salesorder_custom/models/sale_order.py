@@ -293,8 +293,12 @@ class SaleOrder(models.Model):
         return self._adi_open_pov_wizard('reset')
 
     def _adi_open_pov_wizard(self, mode):
-        wizard = self.env['adi.sale.pov.wizard'].create({'adi_order_id': self.id, 'adi_mode': mode, 'adi_user_id': self.env.uid})
-        return {'type': 'ir.actions.act_window', 'res_model': wizard._name, 'res_id': wizard.id, 'view_mode': 'form', 'target': 'new', 'name': _('Purchase Order Verification')}
+        return {'type': 'ir.actions.act_window',
+                'res_model': 'adi.sale.pov.wizard',
+                'view_mode': 'form', 'target': 'new',
+                'name': _('Add POV Action') if mode == 'action' else _('Reset POV'),
+                'context': dict(self.env.context, default_adi_order_id=self.id,
+                                default_adi_mode=mode, default_adi_user_id=self.env.uid)}
 
     def _adi_reset_pov(self, reason):
         self._adi_check_pov_user()

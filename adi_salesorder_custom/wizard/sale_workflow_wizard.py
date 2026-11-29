@@ -30,7 +30,10 @@ class SaleWorkflowWizard(models.TransientModel):
     def _onchange_reviewers(self):
         if self.adi_event == 'revalidate':
             lines = self.adi_order_id.adi_proposal_approval_ids | self.adi_order_id.adi_pov_approval_ids
-            self.adi_to_ids = lines.filtered(lambda l: l.adi_approval_type_id in self.adi_review_type_ids).mapped('adi_approved_by_id').filtered(lambda u: u.active and not u.share)
+            reviewers = lines.sudo().filtered(
+                lambda l: l.adi_approval_type_id.id in self.adi_review_type_ids.ids
+            ).mapped('adi_approved_by_id').filtered(lambda u: u.active and not u.share)
+            self.adi_to_ids = [(6, 0, reviewers.ids)]
 
     @api.model
     def _adi_defaults(self, order, event):
@@ -100,10 +103,10 @@ class SaleWorkflowWizard(models.TransientModel):
         # One linked message, with a separate email body on its delegated mail.
         # Explicit recipients only: do not invoke follower notification fan-out.
         partners = (to | cc).mapped('partner_id')
-        note = Markup('<p>%s</p>') % {'request': 'Internal approval requested.', 'sent': 'External release recorded.', 'confirm': 'Finance instructed to commence invoicing.'}[event]
+        note = Markup('<p>%s</p>') % {'request': 'Internal approval requested', 'sent': 'External release recorded.', 'confirm': 'Finance instructed to commence invoicing.'}[event]
         if event == 'confirm' and self.adi_pov_action_summary:
             note += Markup('<p>Outstanding POV actions acknowledged:</p><pre>%s</pre>') % self.adi_pov_action_summary
-        if self.adi_message:
+        if self.adi_message and event != 'request':
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({
             'model': order._name, 'res_id': order.id,
