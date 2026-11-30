@@ -34,7 +34,7 @@ class SaleOrder(models.Model):
         comodel_name='res.users',
         string='Proposal Lead',
         domain=[('active', '=', True), ('share', '=', False)],
-        tracking=False,
+        tracking=True,
         copy=False,
     )
 
@@ -134,6 +134,30 @@ class SaleOrder(models.Model):
 
     adi_review_started = fields.Datetime(copy=False, readonly=True)
     adi_review_started_by_id = fields.Many2one("res.users", copy=False, readonly=True)
+    adi_pov_started = fields.Datetime(copy=False, readonly=True)
+    adi_workflow_allowed = fields.Boolean(compute='_compute_adi_workflow_allowed')
+    adi_final_signed = fields.Boolean(compute='_compute_adi_final_signed')
+
+    @api.depends('adi_pov_approval_ids.adi_status')
+    def _compute_adi_final_signed(self):
+        for order in self:
+            order.adi_final_signed = any(line.adi_status == 'approved' for line in order.adi_pov_approval_ids)
+
+    def _adi_has_workflow_authority(self):
+        self.ensure_one()
+        user = self.env.user
+        return bool(user.active and not user.share and user.has_group('sales_team.group_sale_salesman') and (
+            self.adi_proposal_lead_id == user or self.env['adi.sale.approval.type'].sudo().search_count([
+                ('adi_code', 'in', ['systems', 'software', 'commercial', 'final_commercial', 'ceo', 'coo']),
+                ('adi_authorised_user_ids', 'in', [user.id])
+            ])))
+
+    @api.depends('adi_proposal_lead_id')
+    @api.depends_context('uid')
+    def _compute_adi_workflow_allowed(self):
+        for order in self:
+            order.adi_workflow_allowed = order._adi_has_workflow_authority()
+
     adi_pov_completed = fields.Boolean(copy=False, readonly=True)
     adi_pov_completed_by_id = fields.Many2one("res.users", copy=False, readonly=True)
     adi_pov_completed_date = fields.Date(copy=False, readonly=True)
@@ -206,8 +230,8 @@ class SaleOrder(models.Model):
             raise AccessError(_('Sales access is required.'))
         if self.state not in ('draft', 'sent'):
             raise UserError(_('This action requires an open quotation.'))
-        if event in ('request', 'sent', 'revalidate') and self.adi_proposal_lead_id != self.env.user:
-            raise AccessError(_('Only the Proposal Lead may perform this action.'))
+        if not self._adi_has_workflow_authority():
+            raise AccessError(_('Workflow progression requires the Proposal Lead or an authorised reviewer.'))
         if event == 'revalidate':
             self._adi_check_gate()
         if event == 'request' and not self._adi_missing_gate():
@@ -229,6 +253,9 @@ class SaleOrder(models.Model):
                 'context': dict(self.env.context, validate_analytic=True)}
 
     def action_adi_request_approval(self):
+        return self._adi_open_workflow('request')
+
+    def action_adi_request_outstanding(self):
         return self._adi_open_workflow('request')
 
     def action_adi_revalidate(self):
@@ -260,8 +287,16 @@ class SaleOrder(models.Model):
         self.ensure_one()
         self.check_access_rights('write')
         self.check_access_rule('write')
-        if self.state != 'sent' or self.adi_proposal_lead_id != self.env.user:
-            raise UserError(_('POV requires the Proposal Lead and a sent quotation.'))
+        if self.state not in ('sent', 'sale') or not self._adi_has_workflow_authority():
+            raise UserError(_('POV requires a sent quotation or Sales Order and workflow authority.'))
+
+    def action_adi_start_pov(self):
+        self._adi_check_pov_user()
+        self._adi_check_gate()
+        if self.state != 'sent' or self.adi_pov_started or self.adi_pov_completed:
+            raise UserError(_('POV can only be initiated once on a sent quotation.'))
+        super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
+        return False
 
     def _adi_check_pov(self):
         self._adi_check_gate()
@@ -271,13 +306,13 @@ class SaleOrder(models.Model):
     def action_adi_complete_pov(self):
         self._adi_check_pov_user()
         self._adi_check_gate()
-        if self.adi_pov_completed:
-            raise UserError(_('POV is already complete.'))
+        if self.state != 'sent' or not self.adi_pov_started or self.adi_pov_completed:
+            raise UserError(_('POV must be initiated and not already complete.'))
         names = ['adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial']
         if not all(self[name] for name in names):
             raise UserError(_('Complete all four POV checks.'))
         super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self)})
-        self.message_post(body=Markup('<p><strong>Purchase Order Verification - Complete</strong></p><ul>') + Markup('').join(Markup('<li>%s</li>') % self._fields[n].string for n in names) + Markup('</ul>'), subtype_xmlid='mail.mt_note')
+        self.message_post(body=Markup('<p><strong>Purchase Order Verification - Complete</strong></p><p>Outstanding POV actions: %s</p>') % len(self._adi_pov_actions()), subtype_xmlid='mail.mt_note')
         return False
 
     def _adi_pov_actions(self):
@@ -286,11 +321,12 @@ class SaleOrder(models.Model):
 
     def action_adi_pov_action(self):
         self._adi_check_pov_user()
+        if not (self.adi_pov_started or self.adi_pov_completed):
+            raise UserError(_('Initiate POV first.'))
         return self._adi_open_pov_wizard('action')
 
     def action_adi_reset_pov(self):
-        self._adi_check_pov_user()
-        return self._adi_open_pov_wizard('reset')
+        raise UserError(_('Completed original purchase order verification cannot be reset.'))
 
     def _adi_open_pov_wizard(self, mode):
         return {'type': 'ir.actions.act_window',
@@ -301,23 +337,26 @@ class SaleOrder(models.Model):
                                 default_adi_mode=mode, default_adi_user_id=self.env.uid)}
 
     def _adi_reset_pov(self, reason):
-        self._adi_check_pov_user()
-        if not self.adi_pov_completed or not reason.strip():
-            raise UserError(_('Completed POV and a reset reason are required.'))
-        for line in self.adi_pov_approval_ids.filtered(lambda r: r.adi_status != 'to_review'):
-            line._reset_approval(reason, pov_reset=True)
-        self.message_post(body=Markup('<p><strong>POV Reset</strong></p><p>Previous verification: %s - %s</p><p>Reason: %s</p>') % (self.adi_pov_completed_by_id.name, self.adi_pov_completed_date.strftime('%d %b %Y'), reason), subtype_xmlid='mail.mt_note')
-        super(SaleOrder, self).write(dict.fromkeys(['adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date','adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'], False))
+        raise UserError(_('Completed original purchase order verification cannot be reset.'))
+
+    def _adi_notify_proposal_ready(self):
+        self.ensure_one()
+        lead = self.adi_proposal_lead_id.sudo()
+        if not lead.active or lead.share or not lead.partner_id.email:
+            self.message_post(body=_('Proposal approvals complete; Proposal Lead email unavailable.'), subtype_xmlid='mail.mt_note')
+            return
+        self.env['adi.sale.workflow.wizard']._adi_send_internal(self, 'Proposal approvals complete',
+            _('All proposal approvals are complete. The quotation is ready for release.'), lead, self.env['res.users'].browse())
 
     def write(self, vals):
-        protected = {'adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
+        protected = {'adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
         if protected.intersection(vals):
             raise AccessError(_('Workflow evidence cannot be edited directly.'))
         if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):
             for order in self:
                 order._adi_check_pov_user()
-                if order.adi_pov_completed:
-                    raise UserError(_('Reset POV before editing checks.'))
+                if order.state != 'sent' or not order.adi_pov_started or order.adi_pov_completed:
+                    raise UserError(_('POV checks are editable only during verification.'))
 
         # Guard direct state writes as well as standard action methods.
         if vals.get('state') in ('sent', 'sale'):

@@ -317,6 +317,9 @@ class SaleApproval(models.Model):
         if self.adi_sale_order_id.state not in ('draft', 'sent'):
             raise UserError(_("Approvals are locked outside open quotations."))
 
+        if self.adi_gate == 'proposal' and order.adi_final_signed:
+            raise UserError(_('Proposal approvals are locked after Final Commercial Approval.'))
+
         if self.adi_status == 'to_review':
             raise UserError(_(
                 "This approval is already awaiting review."
@@ -479,6 +482,9 @@ class SaleApproval(models.Model):
             if order.state not in ('draft', 'sent'):
                 raise UserError(_("Approvals are locked outside open quotations."))
 
+            if record.adi_gate == 'proposal' and order.adi_final_signed and vals:
+                raise UserError(_('Proposal approval evidence is locked after Final Commercial Approval.'))
+            was_ready = not order._adi_missing_gate()
             record_vals = dict(vals)
 
             new_status = record_vals.get(
@@ -537,5 +543,7 @@ class SaleApproval(models.Model):
 
             if status_changed:
                 record._post_approval_note()
+                if record.adi_gate == 'proposal' and not was_ready and not order._adi_missing_gate():
+                    order._adi_notify_proposal_ready()
 
         return True

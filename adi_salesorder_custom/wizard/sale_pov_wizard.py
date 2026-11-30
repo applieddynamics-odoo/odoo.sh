@@ -18,6 +18,8 @@ class SalePovWizard(models.TransientModel):
         self.ensure_one()
         order = self.adi_order_id
         order._adi_check_pov_user()
+        if not (order.adi_pov_started or order.adi_pov_completed):
+            raise UserError(_('Initiate POV first.'))
         reason = (self.adi_reason or '').strip()
         if not reason:
             raise UserError(_('Enter details or a reset reason.'))

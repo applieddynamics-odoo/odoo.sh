@@ -23,25 +23,27 @@
             <xpath expr="//header/button[@id='action_confirm']" position="attributes">
                 <attribute name="name">action_adi_confirm</attribute>
                 <attribute name="class">btn-primary</attribute>
-                <attribute name="invisible" add="not adi_confirm_ready" separator=" or "/>
+                <attribute name="invisible" add="not adi_confirm_ready or not adi_workflow_allowed" separator=" or "/>
             </xpath>
             <xpath expr="//header/button[@name='action_confirm' and not(@id)]" position="attributes">
                 <attribute name="name">action_adi_confirm</attribute>
                 <attribute name="class">btn-primary</attribute>
-                <attribute name="invisible" add="not adi_confirm_ready" separator=" or "/>
+                <attribute name="invisible" add="not adi_confirm_ready or not adi_workflow_allowed" separator=" or "/>
             </xpath>
             <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
                 <field name="adi_proposal_ready" invisible="1"/><field name="adi_review_started" invisible="1"/>
-                <field name="adi_confirm_ready" invisible="1"/>
+                <field name="adi_confirm_ready" invisible="1"/><field name="adi_workflow_allowed" invisible="1"/><field name="adi_pov_started" invisible="1"/><field name="adi_final_signed" invisible="1"/>
                 <button name="action_adi_request_approval" type="object" string="Send for Approval" class="btn-primary"
                         groups="sales_team.group_sale_salesman"
-                        invisible="state not in ('draft', 'sent') or adi_proposal_lead_id != uid or adi_proposal_ready"/>
+                        invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or adi_proposal_ready or adi_review_started"/>
+                <button name="action_adi_request_outstanding" type="object" string="Request Outstanding Approvals" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_review_started or adi_proposal_ready"/>
+                <button name="action_adi_start_pov" type="object" string="POV" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'sent' or not adi_workflow_allowed or not adi_proposal_ready or adi_pov_started or adi_pov_completed"/>
                 <button name="action_adi_revalidate" type="object" string="Request Revalidation" class="btn-secondary"
                         groups="sales_team.group_sale_salesman"
-                        invisible="state not in ('draft', 'sent') or adi_proposal_lead_id != uid or not adi_proposal_ready"/>
+                        invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_proposal_ready"/>
                 <button name="action_adi_mark_sent" type="object" string="Mark Quotation as Sent" class="btn-primary"
                         groups="sales_team.group_sale_salesman"
-                        invisible="state != 'draft' or adi_proposal_lead_id != uid or not adi_proposal_ready"/>
+                        invisible="state != 'draft' or not adi_workflow_allowed or not adi_proposal_ready"/>
             </xpath>
 
             <!-- Proposal ownership: independent of standard Salesperson -->
@@ -60,7 +62,7 @@
                       name="adi_approvals"
                       groups="sales_team.group_sale_salesman">
 
-                    <div class="adi_process_guidance" invisible="adi_review_started or state not in ('draft', 'sent')">The Proposal Lead must Send for Approval before approvals can be recorded.</div>
+                    <div class="adi_process_guidance" invisible="adi_review_started or state not in ('draft', 'sent')">Send for Approval is required before approvals can be recorded.</div>
                     <!-- Proposal approvals -->
 
                     <separator string="Approval to Send"/>
@@ -103,7 +105,7 @@
                                    readonly="1"
                                    optional="hide"/>
 
-                            <field name="adi_comments" readonly="parent.state not in ('draft', 'sent')"/>
+                            <field name="adi_comments" readonly="parent.adi_final_signed or parent.state not in ('draft', 'sent')"/>
 
                             <field name="adi_allow_not_applicable"
                                    column_invisible="True"/>
@@ -124,29 +126,30 @@
                                     type="object"
                                     string="Reset"
                                     class="btn btn-outline-danger btn-sm"
-                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
+                                    invisible="parent.adi_final_signed or not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>
 
+                    <field name="adi_pov_completed" invisible="1"/>
+                    <div invisible="not adi_pov_started and not adi_pov_completed">
                     <separator string="Purchase Order Verification (POV)"/>
                     <div class="adi_process_guidance">Verify commercial alignment and deliverability. Outstanding delivery actions may remain open after acceptance.</div>
-                    <field name="adi_pov_completed" invisible="1"/>
-                    <div class="adi_pov_checks">
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_material" nolabel="1" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                    <div class="adi_pov_checks row">
+                        <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
+                            <field name="adi_pov_material" nolabel="1" readonly="state != 'sent' or adi_pov_completed or not adi_workflow_allowed"/>
                             <label for="adi_pov_material" string="Material price and availability verified"/>
                         </div>
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_capacity" nolabel="1" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
+                            <field name="adi_pov_capacity" nolabel="1" readonly="state != 'sent' or adi_pov_completed or not adi_workflow_allowed"/>
                             <label for="adi_pov_capacity" string="Departmental load and capacity assessed"/>
                         </div>
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_risk" nolabel="1" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
+                            <field name="adi_pov_risk" nolabel="1" readonly="state != 'sent' or adi_pov_completed or not adi_workflow_allowed"/>
                             <label for="adi_pov_risk" string="Risk assessment is current"/>
                         </div>
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_commercial" nolabel="1" readonly="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
+                            <field name="adi_pov_commercial" nolabel="1" readonly="state != 'sent' or adi_pov_completed or not adi_workflow_allowed"/>
                             <label for="adi_pov_commercial" string="Commercial terms verified (e.g. T&amp;Cs, payment method)"/>
                         </div>
                     </div>
@@ -157,9 +160,9 @@
                         <field name="adi_pov_completed_date" readonly="1" nolabel="1"/>
                     </div>
                     <div>
-                        <button name="action_adi_pov_action" type="object" string="Add POV Action" class="btn btn-secondary me-2" invisible="state != 'sent' or adi_proposal_lead_id != uid"/>
-                        <button name="action_adi_complete_pov" type="object" string="Complete POV" class="btn-primary" invisible="state != 'sent' or adi_pov_completed or adi_proposal_lead_id != uid or not adi_proposal_ready or not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
-                        <button name="action_adi_reset_pov" type="object" string="Reset POV" class="btn btn-outline-danger" invisible="state != 'sent' or not adi_pov_completed or adi_proposal_lead_id != uid"/>
+                        <button name="action_adi_pov_action" type="object" string="Add POV Action" class="btn btn-secondary me-2" invisible="state not in ('sent', 'sale') or not adi_workflow_allowed"/>
+                        <button name="action_adi_complete_pov" type="object" string="Complete POV" class="btn-primary" invisible="state != 'sent' or adi_pov_completed or not adi_workflow_allowed or not adi_proposal_ready or not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
+                    </div>
                     </div>
                     <!-- Final Commercial Approval -->
 
