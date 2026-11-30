@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <odoo>
 
     <!-- ================================================================ -->
@@ -33,41 +33,31 @@
             <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
                 <field name="adi_proposal_ready" invisible="1"/><field name="adi_review_started" invisible="1"/>
                 <field name="adi_confirm_ready" invisible="1"/><field name="adi_workflow_allowed" invisible="1"/><field name="adi_pov_started" invisible="1"/><field name="adi_final_signed" invisible="1"/>
-                <button name="action_adi_request_approval" type="object" string="Send for Approval" class="btn-primary"
-                        groups="sales_team.group_sale_salesman"
-                        invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or adi_proposal_ready or adi_review_started"/>
+                <button name="action_adi_request_approval" type="object" string="Send for Approval" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or adi_proposal_ready or adi_review_started"/>
                 <button name="action_adi_request_outstanding" type="object" string="Request Outstanding Approvals" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_review_started or adi_proposal_ready"/>
                 <button name="action_adi_start_pov" type="object" string="POV" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'sent' or not adi_workflow_allowed or not adi_proposal_ready or adi_pov_started or adi_pov_completed"/>
-                <button name="action_adi_revalidate" type="object" string="Request Revalidation" class="btn-secondary"
-                        groups="sales_team.group_sale_salesman"
-                        invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_proposal_ready"/>
-                <button name="action_adi_mark_sent" type="object" string="Mark Quotation as Sent" class="btn-primary"
-                        groups="sales_team.group_sale_salesman"
-                        invisible="state != 'draft' or not adi_workflow_allowed or not adi_proposal_ready"/>
+                <button name="action_adi_revalidate" type="object" string="Request Revalidation" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_proposal_ready"/>
+                <button name="action_adi_mark_sent" type="object" string="Mark Quotation as Sent" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'draft' or not adi_workflow_allowed or not adi_proposal_ready"/>
             </xpath>
 
             <!-- Proposal ownership: independent of standard Salesperson -->
 
-            <xpath expr="//group[@name='order_details']/field[@name='validity_date']"
-                   position="before">
+            <xpath expr="//group[@name='order_details']/field[@name='validity_date']" position="before">
 
-                <field name="adi_proposal_lead_id"
-                       options="{'no_create': True}"/>
+                <field name="adi_proposal_lead_id" options="{'no_create': True}"/>
 
             </xpath>
 
             <xpath expr="//form/sheet/notebook" position="inside">
 
-                <page string="Approvals"
-                      name="adi_approvals"
-                      groups="sales_team.group_sale_salesman">
+                <page string="Approvals" name="adi_approvals" groups="sales_team.group_sale_salesman">
 
                     <div class="adi_process_guidance" invisible="adi_review_started or state not in ('draft', 'sent')">Send for Approval is required before approvals can be recorded.</div>
                     <!-- Proposal approvals -->
 
-                    <separator string="Approval to Send"/>
+                    <separator string="Approval to Send" invisible="not adi_review_started"/>
 
-                    <div class="adi_process_guidance">
+                    <div class="adi_process_guidance" invisible="not adi_review_started">
 
                         <i class="fa fa-info-circle adi_process_guidance_icon"/>
 
@@ -80,59 +70,35 @@
 
                     </div>
 
-                    <field name="adi_proposal_approval_ids"
-                           nolabel="1">
+                    <field name="adi_proposal_approval_ids" nolabel="1" invisible="not adi_review_started">
 
-                        <tree class="adi_approval_table" create="0"
-                              delete="0"
-                              editable="bottom">
+                        <tree class="adi_approval_table" create="0" delete="0" editable="bottom">
 
                             <field name="adi_discipline_display" string="Discipline" readonly="1" width="130px"/>
 
-                            <field name="adi_status"
-                                   readonly="1"
-                                   decoration-danger="adi_status == 'to_review'"
-                                   decoration-success="adi_status == 'approved'"
-                                   decoration-muted="adi_status == 'not_applicable'"/>
+                            <field name="adi_status" readonly="1" decoration-danger="adi_status == 'to_review'" decoration-success="adi_status == 'approved'" decoration-muted="adi_status == 'not_applicable'"/>
 
-                            <field name="adi_approved_by_name"
-                                   readonly="1"/>
+                            <field name="adi_approved_by_name" readonly="1"/>
 
-                            <field name="adi_approval_date"
-                                   readonly="1"/>
+                            <field name="adi_approval_date" readonly="1"/>
 
-                            <field name="adi_approval_authority"
-                                   readonly="1"
-                                   optional="hide"/>
+                            <field name="adi_approval_authority" readonly="1" optional="hide"/>
 
                             <field name="adi_comments" readonly="parent.adi_final_signed or parent.state not in ('draft', 'sent')"/>
 
-                            <field name="adi_allow_not_applicable"
-                                   column_invisible="True"/>
+                            <field name="adi_allow_not_applicable" column_invisible="True"/>
 
-                            <button name="action_approve"
-                                    type="object"
-                                    string="Approve"
-                                    class="btn btn-outline-success btn-sm"
-                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
+                            <button name="action_approve" type="object" string="Approve" class="btn btn-outline-success btn-sm" invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
 
-                            <button name="action_not_applicable"
-                                    type="object"
-                                    string="N/A"
-                                    class="btn btn-outline-secondary btn-sm"
-                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review' or not adi_allow_not_applicable"/>
+                            <button name="action_not_applicable" type="object" string="N/A" class="btn btn-outline-secondary btn-sm" invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review' or not adi_allow_not_applicable"/>
 
-                            <button name="action_open_reset_wizard"
-                                    type="object"
-                                    string="Reset"
-                                    class="btn btn-outline-danger btn-sm"
-                                    invisible="parent.adi_final_signed or not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
+                            <button name="action_open_reset_wizard" type="object" string="Reset" class="btn btn-outline-danger btn-sm" invisible="parent.adi_final_signed or not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>
 
-                    <field name="adi_pov_completed" invisible="1"/>
-                    <div invisible="not adi_pov_started and not adi_pov_completed">
+                    <field name="adi_pov_completed" invisible="(1) or not adi_review_started"/>
+                    <div invisible="(not adi_pov_started and not adi_pov_completed) or not adi_review_started">
                     <separator string="Purchase Order Verification (POV)"/>
                     <div class="adi_process_guidance">Verify commercial alignment and deliverability. Outstanding delivery actions may remain open after acceptance.</div>
                     <div class="adi_pov_checks row">
@@ -161,14 +127,13 @@
                     </div>
                     <div>
                         <button name="action_adi_pov_action" type="object" string="Add POV Action" class="btn btn-secondary me-2" invisible="state not in ('sent', 'sale') or not adi_workflow_allowed"/>
-                        <button name="action_adi_complete_pov" type="object" string="Complete POV" class="btn-primary" invisible="state != 'sent' or adi_pov_completed or not adi_workflow_allowed or not adi_proposal_ready or not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
-                    </div>
+                        </div>
                     </div>
                     <!-- Final Commercial Approval -->
 
-                    <separator string="Final Commercial Approval"/>
+                    <separator string="Final Commercial Approval" invisible="not adi_review_started"/>
 
-                    <div class="adi_process_guidance">
+                    <div class="adi_process_guidance" invisible="not adi_review_started">
 
                         <i class="fa fa-info-circle adi_process_guidance_icon"/>
 
@@ -180,43 +145,24 @@
 
                     </div>
 
-                    <field name="adi_pov_approval_ids"
-                           nolabel="1">
+                    <field name="adi_pov_approval_ids" nolabel="1" invisible="not adi_review_started">
 
-                        <tree class="adi_approval_table" create="0"
-                              delete="0"
-                              editable="bottom">
+                        <tree class="adi_approval_table" create="0" delete="0" editable="bottom">
 
                             <field name="adi_discipline_display" string="Discipline" readonly="1" width="130px"/>
-                            <field name="adi_status"
-                                   readonly="1"
-                                   decoration-danger="adi_status == 'to_review'"
-                                   decoration-success="adi_status == 'approved'"
-                                   decoration-muted="adi_status == 'not_applicable'"/>
+                            <field name="adi_status" readonly="1" decoration-danger="adi_status == 'to_review'" decoration-success="adi_status == 'approved'" decoration-muted="adi_status == 'not_applicable'"/>
 
-                            <field name="adi_approved_by_name"
-                                   readonly="1"/>
+                            <field name="adi_approved_by_name" readonly="1"/>
 
-                            <field name="adi_approval_date"
-                                   readonly="1"/>
+                            <field name="adi_approval_date" readonly="1"/>
 
-                            <field name="adi_approval_authority"
-                                   readonly="1"
-                                   optional="hide"/>
+                            <field name="adi_approval_authority" readonly="1" optional="hide"/>
 
                             <field name="adi_comments" readonly="parent.state not in ('draft', 'sent')"/>
 
-                            <button name="action_approve"
-                                    type="object"
-                                    string="Approve"
-                                    class="btn btn-outline-success btn-sm"
-                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status != 'to_review'"/>
+                            <button name="action_approve" type="object" string="Approve" class="btn btn-outline-success btn-sm" invisible="parent.state != 'sent' or not parent.adi_proposal_ready or not (parent.adi_pov_started or parent.adi_pov_completed) or not (parent.adi_pov_material and parent.adi_pov_capacity and parent.adi_pov_risk and parent.adi_pov_commercial) or adi_status != 'to_review'"/>
 
-                            <button name="action_open_reset_wizard"
-                                    type="object"
-                                    string="Reset"
-                                    class="btn btn-outline-danger btn-sm"
-                                    invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
+                            <button name="action_open_reset_wizard" type="object" string="Reset" class="btn btn-outline-danger btn-sm" invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>
 
                     </field>

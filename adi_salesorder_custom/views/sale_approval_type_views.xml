@@ -30,6 +30,8 @@
                            'no_open': True
                        }"/>
 
+            <field name="adi_usd_limit" invisible="adi_gate != 'pov'" readonly="adi_gate != 'pov'" groups="base.group_system"/>
+                <field name="adi_gbp_limit" invisible="adi_gate != 'pov'" readonly="adi_gate != 'pov'" groups="base.group_system"/>
             </tree>
 
         </field>

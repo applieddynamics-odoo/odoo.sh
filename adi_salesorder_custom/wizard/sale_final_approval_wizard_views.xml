@@ -6,6 +6,8 @@
             <form string="Final Commercial Approval">
                 <group>
                     <field name="adi_approval_id" invisible="1"/>
+                    <field name="adi_financial_summary" string="Financial authority"/>
+                    <field name="adi_comments"/>
                     <field name="adi_actions" string="Outstanding POV actions" readonly="1"/>
                     <field name="adi_ack" invisible="not adi_actions"/>
                 </group>

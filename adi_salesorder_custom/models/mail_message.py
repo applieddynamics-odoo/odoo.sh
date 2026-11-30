@@ -10,12 +10,11 @@ class MailMessage(models.Model):
     def write(self, vals):
         protected = {'body', 'subject', 'model', 'res_id', 'author_id',
                      'date', 'message_type', 'subtype_id', 'adi_contract_evidence'}
-        if not self.env.su and (('adi_contract_evidence' in vals) or
-                (protected.intersection(vals) and self.sudo().filtered('adi_contract_evidence'))):
+        if (not self.env.su and 'adi_contract_evidence' in vals) or (protected.intersection(vals) and self.sudo().filtered('adi_contract_evidence')):
             raise AccessError(_('Formal contract review evidence cannot be edited.'))
         return super().write(vals)
 
     def unlink(self):
-        if not self.env.su and self.sudo().filtered('adi_contract_evidence'):
+        if self.sudo().filtered('adi_contract_evidence'):
             raise AccessError(_('Formal contract review evidence cannot be deleted.'))
         return super().unlink()

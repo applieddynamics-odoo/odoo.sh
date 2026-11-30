@@ -130,6 +130,21 @@ class SaleApproval(models.Model):
         copy=False,
     )
 
+    adi_signed_amount = fields.Float(readonly=True, copy=False)
+    adi_signed_currency_id = fields.Many2one('res.currency', readonly=True, copy=False)
+    adi_signed_limit = fields.Float(readonly=True, copy=False)
+
+    def _adi_limit(self):
+        self.ensure_one()
+        currency = self.adi_sale_order_id.currency_id.name
+        config = self.adi_approval_type_id.sudo()
+        return {'USD': config.adi_usd_limit, 'GBP': config.adi_gbp_limit}.get(currency, 0.0)
+
+    def _adi_requires_executive(self):
+        self.ensure_one()
+        limit = self._adi_limit()
+        return not limit or self.adi_sale_order_id.currency_id.compare_amounts(self.adi_sale_order_id.amount_untaxed, limit) >= 0
+
     adi_comments = fields.Text(
         string='Comments',
         copy=False,
@@ -188,6 +203,9 @@ class SaleApproval(models.Model):
         if executive_authorities:
             return executive_authorities.adi_code
 
+        if self.adi_gate == "pov" and self._adi_requires_executive():
+            raise AccessError(_("Executive approval is required for this order value or currency."))
+
         # Check departmental authority.
         if user.id not in approval_type.sudo().adi_authorised_user_ids.ids:
             raise AccessError(_(
@@ -238,6 +256,8 @@ class SaleApproval(models.Model):
                 "<p>Executive self-approval.</p>"
             )
 
+        if self.adi_gate == "pov":
+            body = Markup("<p><strong>Purchase Order Verification - Complete</strong></p>") + body
         if self.adi_comments:
             body += Markup(
                 "<p><strong>Comments:</strong> %s</p>"
@@ -264,15 +284,7 @@ class SaleApproval(models.Model):
 
         if self.adi_gate == 'pov':
             self._get_approval_authority()
-            missing = self.adi_sale_order_id._adi_missing_gate()
-            if not self.adi_sale_order_id.adi_pov_completed or self.adi_sale_order_id.state != "sent":
-                missing.append(_("Purchase Order Verification"))
-            if missing:
-                return {'type': 'ir.actions.client', 'tag': 'display_notification',
-                        'params': {'title': _('Contract Review Incomplete'),
-                                   'message': _('Complete proposal approvals first: %s') % ', '.join(missing),
-                                   'type': 'warning', 'sticky': True}}
-        if self.adi_gate == 'pov' and self.adi_sale_order_id._adi_pov_actions():
+            self.adi_sale_order_id._adi_check_pov()
             return {'type': 'ir.actions.act_window', 'name': _('Final Commercial Approval'),
                     'res_model': 'adi.sale.final.approval.wizard', 'view_mode': 'form', 'target': 'new',
                     'context': dict(self.env.context, default_adi_approval_id=self.id)}
@@ -436,6 +448,7 @@ class SaleApproval(models.Model):
             'adi_approval_date': False,
             'adi_approval_authority': False,
             'adi_comments': False,
+            'adi_signed_amount': 0, 'adi_signed_currency_id': False, 'adi_signed_limit': 0,
         })
 
         self.adi_sale_order_id._adi_post_evidence(body)
@@ -454,6 +467,9 @@ class SaleApproval(models.Model):
         Completed decisions cannot be changed directly.
         """
 
+        return self._adi_write_decision(vals)
+
+    def _adi_write_decision(self, vals, final_wizard=False):
         allowed_fields = {
             'adi_status',
             'adi_comments',
@@ -516,6 +532,8 @@ class SaleApproval(models.Model):
                     ))
 
                 if record.adi_gate == 'pov':
+                    if not final_wizard:
+                        raise UserError(_('Use the Final Commercial Approval wizard.'))
                     order._adi_check_pov()
 
                 authority = record._get_approval_authority()
@@ -532,6 +550,12 @@ class SaleApproval(models.Model):
                         or approval_date
                     ),
                 })
+
+                if record.adi_gate == 'pov':
+                    record_vals.update(adi_signed_amount=order.amount_untaxed,
+                                       adi_signed_currency_id=order.currency_id.id,
+                                       adi_signed_limit=record._adi_limit())
+                    order._adi_record_pov()
 
             # Use the parent ORM method to write validated values,
             # including protected signature evidence.

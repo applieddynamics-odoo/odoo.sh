@@ -111,7 +111,7 @@ class SaleWorkflowWizard(models.TransientModel):
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({
             'model': order._name, 'res_id': order.id,
-            'subject': {'request': 'Internal approval requested', 'sent': 'Proposal released', 'confirm': 'Sales Order confirmed'}[event], 'body': (Markup('<p>%s</p>') % self.adi_message if self.adi_message and event == 'confirm' else Markup('<p></p>')), 'adi_contract_evidence': True,
+            'subject': self._adi_subject(), 'body': note, 'adi_contract_evidence': True,
             'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
             'author_id': self.env.user.partner_id.id,
             'partner_ids': [(6, 0, partners.ids)],
@@ -135,8 +135,8 @@ class SaleWorkflowWizard(models.TransientModel):
         users = (to | cc).sudo().filtered(lambda u: u.active and not u.share and tools.email_normalize(u.partner_id.email or ''))
         partners = users.mapped('partner_id')
         message = self.env['mail.message'].sudo().create({
-            'model': order._name, 'res_id': order.id, 'subject': subject,
-            'body': Markup('<p></p>'), 'adi_contract_evidence': True,
+            'model': order._name, 'res_id': order.id, 'subject': '%s - %s' % (order.name, subject),
+            'body': Markup('<p>%s</p>') % subject, 'adi_contract_evidence': True,
             'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
             'author_id': self.env.user.partner_id.id, 'partner_ids': [(6, 0, partners.ids)],
         })

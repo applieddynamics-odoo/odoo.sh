@@ -78,6 +78,9 @@ class SaleApprovalType(models.Model):
     # Data integrity
     # -------------------------------------------------------------------------
 
+    adi_usd_limit = fields.Float(string="USD limit", default=250000)
+    adi_gbp_limit = fields.Float(string="GBP limit", default=150000)
+
     _sql_constraints = [
         (
             'adi_approval_code_unique',
@@ -115,7 +118,12 @@ class SaleApprovalType(models.Model):
     def write(self, vals):
         """Protect authority definitions and executive nominations."""
 
-        allowed_fields = {'adi_authorised_user_ids'}
+        allowed_fields = {'adi_authorised_user_ids', 'adi_usd_limit', 'adi_gbp_limit'}
+        if {'adi_usd_limit', 'adi_gbp_limit'}.intersection(vals):
+            if not self.env.user.has_group('base.group_system') or any(r.adi_gate != 'pov' for r in self):
+                raise AccessError(_('Only Settings administrators may change final approval limits.'))
+            if any(vals.get(k, 0) < 0 for k in ('adi_usd_limit', 'adi_gbp_limit')):
+                raise ValidationError(_('Approval limits cannot be negative.'))
 
         if set(vals) - allowed_fields:
             raise UserError(_(

@@ -179,7 +179,7 @@ class SaleOrder(models.Model):
                  'adi_pov_approval_ids.adi_approved_by_name',
                  'adi_pov_approval_ids.adi_approval_date',
                  'adi_pov_approval_ids.adi_approval_authority',
-                 'activity_ids.activity_type_id')
+                 'activity_ids.activity_type_id', 'amount_untaxed', 'currency_id', 'adi_pov_approval_ids.adi_signed_amount', 'adi_pov_approval_ids.adi_signed_currency_id', 'adi_pov_approval_ids.adi_approval_type_id.adi_usd_limit', 'adi_pov_approval_ids.adi_approval_type_id.adi_gbp_limit')
     def _compute_adi_workflow_ready(self):
         for order in self:
             order.adi_proposal_ready = not order._adi_missing_gate()
@@ -209,6 +209,12 @@ class SaleOrder(models.Model):
                 and (line.adi_approved_by_id or line.adi_approval_authority == 'legacy')
             ):
                 missing.append(code.replace('_', ' ').title())
+        if final:
+            for approval in order.adi_pov_approval_ids.filtered(lambda r: r.adi_status == 'approved'):
+                if approval.adi_approval_authority == 'departmental' and approval._adi_requires_executive():
+                    missing.append(_('Executive financial approval required'))
+                if approval.adi_signed_currency_id and (approval.adi_signed_currency_id != order.currency_id or order.currency_id.compare_amounts(order.amount_untaxed, approval.adi_signed_amount) > 0):
+                    missing.append(_('Order value or currency changed after approval'))
         review_type = self.env.ref('adi_salesorder_custom.activity_type_revalidation', raise_if_not_found=False)
         if final and review_type and order.sudo().activity_ids.filtered(
             lambda a: a.activity_type_id == review_type):
@@ -299,21 +305,21 @@ class SaleOrder(models.Model):
         return False
 
     def _adi_check_pov(self):
-        self._adi_check_gate()
-        if self.state != 'sent' or not self.adi_pov_completed:
-            raise UserError(_('Complete Purchase Order Verification first.'))
-
-    def action_adi_complete_pov(self):
         self._adi_check_pov_user()
         self._adi_check_gate()
-        if self.state != 'sent' or not self.adi_pov_started or self.adi_pov_completed:
-            raise UserError(_('POV must be initiated and not already complete.'))
-        names = ['adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial']
-        if not all(self[name] for name in names):
+        if self.state != 'sent' or not (self.adi_pov_started or self.adi_pov_completed):
+            raise UserError(_('Initiate Purchase Order Verification first.'))
+        if not all(self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial')):
             raise UserError(_('Complete all four POV checks.'))
-        super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self)})
-        self._adi_post_evidence(Markup('<p><strong>Purchase Order Verification - Complete</strong></p>'))
-        return False
+
+    def _adi_record_pov(self):
+        self._adi_check_pov()
+        if not self.adi_pov_completed:
+            super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self)})
+
+    def action_adi_complete_pov(self):
+        self.ensure_one()
+        return self.adi_pov_approval_ids.action_approve()
 
     def _adi_pov_actions(self):
         self.ensure_one()

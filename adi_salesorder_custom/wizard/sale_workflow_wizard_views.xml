@@ -5,8 +5,8 @@
         <field name="arch" type="xml">
             <form string="Contract Review Workflow">
                 <group>
-                    <field name="adi_order_id"/>
-                    <field name="adi_event"/>
+                    <field name="adi_order_id" invisible="1"/>
+                    <field name="adi_event" invisible="1"/>
                     <field name="adi_review_type_ids" widget="many2many_tags" invisible="adi_event != 'revalidate'" required="adi_event == 'revalidate'" options="{'no_create': True}"/>
                     <field name="adi_due_date" invisible="adi_event != 'revalidate'" required="adi_event == 'revalidate'"/>
                     <field name="adi_to_ids" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
