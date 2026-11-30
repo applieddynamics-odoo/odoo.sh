@@ -1,3 +1,4 @@
 from . import sale_approval_type
 from . import sale_approval
 from . import sale_order
+from . import mail_message

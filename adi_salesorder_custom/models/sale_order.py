@@ -34,7 +34,7 @@ class SaleOrder(models.Model):
         comodel_name='res.users',
         string='Proposal Lead',
         domain=[('active', '=', True), ('share', '=', False)],
-        tracking=True,
+        tracking=False,
         copy=False,
     )
 
@@ -312,7 +312,7 @@ class SaleOrder(models.Model):
         if not all(self[name] for name in names):
             raise UserError(_('Complete all four POV checks.'))
         super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self)})
-        self.message_post(body=Markup('<p><strong>Purchase Order Verification - Complete</strong></p><p>Outstanding POV actions: %s</p>') % len(self._adi_pov_actions()), subtype_xmlid='mail.mt_note')
+        self._adi_post_evidence(Markup('<p><strong>Purchase Order Verification - Complete</strong></p>'))
         return False
 
     def _adi_pov_actions(self):
@@ -348,6 +348,12 @@ class SaleOrder(models.Model):
         self.env['adi.sale.workflow.wizard']._adi_send_internal(self, 'Proposal approvals complete',
             _('All proposal approvals are complete. The quotation is ready for release.'), lead, self.env['res.users'].browse())
 
+    def _adi_post_evidence(self, body):
+        self.ensure_one()
+        message = self.message_post(body=body, message_type='comment', subtype_xmlid='mail.mt_note')
+        message.sudo().write({'adi_contract_evidence': True})
+        return message
+
     def write(self, vals):
         protected = {'adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
         if protected.intersection(vals):
@@ -363,4 +369,10 @@ class SaleOrder(models.Model):
             for order in self:
                 if order.state != vals['state']:
                     order._adi_check_workflow('confirm' if vals['state'] == 'sale' else 'sent')
-        return super().write(vals)
+        previous = {order.id: order.adi_proposal_lead_id for order in self} if 'adi_proposal_lead_id' in vals else {}
+        result = super().write(vals)
+        for order in self:
+            if order.id in previous and previous[order.id] != order.adi_proposal_lead_id:
+                order._adi_post_evidence(Markup('<p><strong>Proposal Lead changed:</strong> %s → %s</p>') % (
+                    previous[order.id].name or _('Not assigned'), order.adi_proposal_lead_id.name or _('Not assigned')))
+        return result

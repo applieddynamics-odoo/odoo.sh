@@ -243,11 +243,7 @@ class SaleApproval(models.Model):
                 "<p><strong>Comments:</strong> %s</p>"
             ) % self.adi_comments
 
-        self.adi_sale_order_id.message_post(
-            body=body,
-            message_type='comment',
-            subtype_xmlid='mail.mt_note',
-        )
+        self.adi_sale_order_id._adi_post_evidence(body)
 
     # -------------------------------------------------------------------------
     # Approval actions
@@ -276,6 +272,10 @@ class SaleApproval(models.Model):
                         'params': {'title': _('Contract Review Incomplete'),
                                    'message': _('Complete proposal approvals first: %s') % ', '.join(missing),
                                    'type': 'warning', 'sticky': True}}
+        if self.adi_gate == 'pov' and self.adi_sale_order_id._adi_pov_actions():
+            return {'type': 'ir.actions.act_window', 'name': _('Final Commercial Approval'),
+                    'res_model': 'adi.sale.final.approval.wizard', 'view_mode': 'form', 'target': 'new',
+                    'context': dict(self.env.context, default_adi_approval_id=self.id)}
         self.write({'adi_status': 'approved'})
 
         return False
@@ -438,11 +438,7 @@ class SaleApproval(models.Model):
             'adi_comments': False,
         })
 
-        self.adi_sale_order_id.message_post(
-            body=body,
-            message_type='comment',
-            subtype_xmlid='mail.mt_note',
-        )
+        self.adi_sale_order_id._adi_post_evidence(body)
 
         return True
 

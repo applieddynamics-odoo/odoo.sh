@@ -29,10 +29,7 @@ class SaleWorkflowWizard(models.TransientModel):
     @api.onchange('adi_review_type_ids')
     def _onchange_reviewers(self):
         if self.adi_event == 'revalidate':
-            lines = self.adi_order_id.adi_proposal_approval_ids | self.adi_order_id.adi_pov_approval_ids
-            reviewers = lines.sudo().filtered(
-                lambda l: l.adi_approval_type_id.id in self.adi_review_type_ids.ids
-            ).mapped('adi_approved_by_id').filtered(lambda u: u.active and not u.share)
+            reviewers = self.adi_review_type_ids.sudo().mapped('adi_authorised_user_ids').filtered(lambda u: u.active and not u.share)
             self.adi_to_ids = [(6, 0, reviewers.ids)]
 
     @api.model
@@ -110,13 +107,11 @@ class SaleWorkflowWizard(models.TransientModel):
         # Explicit recipients only: do not invoke follower notification fan-out.
         partners = (to | cc).mapped('partner_id')
         note = Markup('<p>%s</p>') % {'request': 'Internal approval requested', 'sent': 'External release recorded.', 'confirm': 'Finance instructed to commence invoicing.'}[event]
-        if event == 'confirm' and self.adi_pov_action_summary:
-            note += Markup('<p>Outstanding POV actions acknowledged:</p><pre>%s</pre>') % self.adi_pov_action_summary
         if self.adi_message and event != 'request':
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({
             'model': order._name, 'res_id': order.id,
-            'subject': {'request': 'Internal approval requested', 'sent': 'Proposal released', 'confirm': 'Sales Order confirmed'}[event], 'body': note if event == 'confirm' else False,
+            'subject': {'request': 'Internal approval requested', 'sent': 'Proposal released', 'confirm': 'Sales Order confirmed'}[event], 'body': (Markup('<p>%s</p>') % self.adi_message if self.adi_message and event == 'confirm' else Markup('<p></p>')), 'adi_contract_evidence': True,
             'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
             'author_id': self.env.user.partner_id.id,
             'partner_ids': [(6, 0, partners.ids)],
@@ -141,6 +136,7 @@ class SaleWorkflowWizard(models.TransientModel):
         partners = users.mapped('partner_id')
         message = self.env['mail.message'].sudo().create({
             'model': order._name, 'res_id': order.id, 'subject': subject,
+            'body': Markup('<p></p>'), 'adi_contract_evidence': True,
             'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
             'author_id': self.env.user.partner_id.id, 'partner_ids': [(6, 0, partners.ids)],
         })
