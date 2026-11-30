@@ -126,6 +126,7 @@
                         <field name="adi_pov_completed_date" readonly="1" nolabel="1"/>
                     </div>
                     <div>
+                        <button name="action_adi_complete_pov" type="object" string="Final Commercial Approval" class="btn-primary me-2" invisible="state != 'sent' or not adi_workflow_allowed or adi_final_signed or not adi_proposal_ready or not adi_pov_started or not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
                         <button name="action_adi_pov_action" type="object" string="Add POV Action" class="btn btn-secondary me-2" invisible="state not in ('sent', 'sale') or not adi_workflow_allowed"/>
                         </div>
                     </div>
@@ -160,7 +161,6 @@
 
                             <field name="adi_comments" readonly="parent.state not in ('draft', 'sent')"/>
 
-                            <button name="action_approve" type="object" string="Approve" class="btn btn-outline-success btn-sm" invisible="parent.state != 'sent' or not parent.adi_proposal_ready or not (parent.adi_pov_started or parent.adi_pov_completed) or not (parent.adi_pov_material and parent.adi_pov_capacity and parent.adi_pov_risk and parent.adi_pov_commercial) or adi_status != 'to_review'"/>
 
                             <button name="action_open_reset_wizard" type="object" string="Reset" class="btn btn-outline-danger btn-sm" invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
                         </tree>

@@ -171,10 +171,16 @@ class SaleWorkflowWizard(models.TransientModel):
         for t in types:
             if not (users & (t.adi_authorised_user_ids | executives)):
                 raise UserError(_('Select an authorised reviewer for %s.') % t.adi_name)
-        for user in users:
-            applicable = types.filtered(lambda t: user in t.adi_authorised_user_ids or user in executives)
+        activity_type = self.env.ref('adi_salesorder_custom.activity_type_revalidation')
+        existing = order.sudo().activity_ids.filtered(lambda a: a.activity_type_id == activity_type)
+        if existing.filtered(lambda a: not a.adi_review_type_id or a.adi_review_type_id in types):
+            raise UserError(_('An outstanding revalidation already exists for a selected discipline. Complete it first.'))
+        for t in types:
+            reviewers = users & t.adi_authorised_user_ids
+            owner = (reviewers or (users & executives)).sorted('id')[:1]
             order.activity_schedule('adi_salesorder_custom.activity_type_revalidation',
-                user_id=user.id, date_deadline=self.adi_due_date,
-                summary=_('Contract review revalidation: %s') % ', '.join(applicable.mapped('adi_name')),
-                note=Markup('<p>%s</p>') % reason)
+                user_id=owner.id, date_deadline=self.adi_due_date,
+                adi_review_type_id=t.id,
+                summary=_('Contract review revalidation: %s') % t.adi_name,
+                note=Markup('<p>%s</p><p>%s: %s</p>') % (reason, _('Requested reviewers'), ', '.join((users & (t.adi_authorised_user_ids | executives)).mapped('name'))))
         return {'type': 'ir.actions.act_window_close'}
