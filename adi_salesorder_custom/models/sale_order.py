@@ -159,6 +159,13 @@ class SaleOrder(models.Model):
             order.adi_workflow_allowed = order._adi_has_workflow_authority()
 
     adi_pov_register_ids = fields.One2many('adi.sale.pov.action', 'adi_sale_order_id', copy=False)
+    adi_pov_register_count = fields.Integer(compute='_compute_adi_pov_register_count')
+
+    @api.depends('adi_pov_register_ids')
+    def _compute_adi_pov_register_count(self):
+        for order in self:
+            order.adi_pov_register_count = len(order.adi_pov_register_ids)
+
     adi_pov_escalation_reason = fields.Text(copy=False, readonly=True)
     adi_pov_completed = fields.Boolean(copy=False, readonly=True)
     adi_pov_completed_by_id = fields.Many2one("res.users", copy=False, readonly=True)

@@ -35,3 +35,23 @@
 .adi_approval_table th[data-name="adi_approved_by_name"] { width: 15% !important; }
 .adi_approval_table th[data-name="adi_approval_date"] { width: 15% !important; }
 .adi_approval_table th[data-name="adi_comments"] { width: 20% !important; }
+
+/* POV evidence report: scoped to the Approvals tab only. */
+.adi_pov_report {
+    .adi_pov_evidence_block {
+        border: 1px solid #d8dadd;
+        border-radius: 4px;
+        padding: 0.65rem 0.8rem;
+        margin-top: 0.55rem;
+    }
+    .adi_pov_block_title { font-weight: 600; margin-bottom: 0.35rem; }
+    .adi_pov_verification_line { margin-bottom: 0.65rem; }
+    .adi_pov_checks { margin-bottom: 0.35rem; }
+    .adi_pov_register_table, .adi_pov_signature_table {
+        tbody > tr:not(.o_data_row) { display: none; }
+        table { margin-bottom: 0; }
+    }
+    .adi_pov_signature_table th[data-name="adi_status"] { width: 14%; }
+    .adi_pov_signature_table th[data-name="adi_approved_by_name"] { width: 18%; }
+    .adi_pov_signature_table th[data-name="adi_approval_date"] { width: 14%; }
+}
