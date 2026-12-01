@@ -35,7 +35,7 @@
                 <field name="adi_confirm_ready" invisible="1"/><field name="adi_workflow_allowed" invisible="1"/><field name="adi_pov_started" invisible="1"/><field name="adi_final_signed" invisible="1"/>
                 <button name="action_adi_request_approval" type="object" string="Send for Approval" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or adi_proposal_ready or adi_review_started"/>
                 <button name="action_adi_request_outstanding" type="object" string="Request Outstanding Approvals" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_review_started or adi_proposal_ready"/>
-                <button name="action_adi_start_pov" type="object" string="POV" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'sent' or not adi_workflow_allowed or not adi_proposal_ready or adi_pov_completed"/>
+                <button name="action_adi_start_pov" type="object" string="POV" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'sent' or not adi_workflow_allowed or not adi_proposal_ready or adi_final_signed"/>
                 <button name="action_adi_revalidate" type="object" string="Request Revalidation" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_proposal_ready"/>
                 <button name="action_adi_mark_sent" type="object" string="Mark Quotation as Sent" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'draft' or not adi_workflow_allowed or not adi_proposal_ready"/>
             </xpath>
@@ -103,21 +103,17 @@
                     <div class="adi_process_guidance"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Verify commercial alignment and deliverability. Outstanding delivery actions may remain open after acceptance.</span></div>
                     <div class="adi_pov_checks row">
                         <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_material" nolabel="1" readonly="1"/>
-                            <label for="adi_pov_material" string="Material price and availability verified"/>
-                        </div>
+                            <field name="adi_pov_material" nolabel="1" readonly="1" invisible="1"/>
+                            <i class="fa fa-check-circle text-success" invisible="not adi_pov_material"/><i class="fa fa-circle-o text-muted" invisible="adi_pov_material"/><span>Material price and availability verified</span></div>
                         <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_capacity" nolabel="1" readonly="1"/>
-                            <label for="adi_pov_capacity" string="Departmental load and capacity assessed"/>
-                        </div>
+                            <field name="adi_pov_capacity" nolabel="1" readonly="1" invisible="1"/>
+                            <i class="fa fa-check-circle text-success" invisible="not adi_pov_capacity"/><i class="fa fa-circle-o text-muted" invisible="adi_pov_capacity"/><span>Departmental load and capacity assessed</span></div>
                         <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_risk" nolabel="1" readonly="1"/>
-                            <label for="adi_pov_risk" string="Risk assessment is current"/>
-                        </div>
+                            <field name="adi_pov_risk" nolabel="1" readonly="1" invisible="1"/>
+                            <i class="fa fa-check-circle text-success" invisible="not adi_pov_risk"/><i class="fa fa-circle-o text-muted" invisible="adi_pov_risk"/><span>Risk assessment is current</span></div>
                         <div class="col-12 col-lg-6 d-flex align-items-center gap-2 mb-2">
-                            <field name="adi_pov_commercial" nolabel="1" readonly="1"/>
-                            <label for="adi_pov_commercial" string="Commercial terms verified (e.g. T&amp;Cs, payment method)"/>
-                        </div>
+                            <field name="adi_pov_commercial" nolabel="1" readonly="1" invisible="1"/>
+                            <i class="fa fa-check-circle text-success" invisible="not adi_pov_commercial"/><i class="fa fa-circle-o text-muted" invisible="adi_pov_commercial"/><span>Commercial terms verified (e.g. T&amp;Cs, payment method)</span></div>
                     </div>
                     <div class="d-flex align-items-center gap-2 mb-2" invisible="not adi_pov_completed">
                         <span>POV completed by</span>
@@ -127,28 +123,10 @@
                     </div>
                     <div>
                         </div>
-                    <group><field name="adi_pov_review_notes"/><field name="adi_pov_live_summary" readonly="1"/><field name="adi_pov_action_snapshot" invisible="not adi_pov_completed" readonly="1"/></group></div>
-                    <!-- Final Commercial Approval -->
-
-                    <separator string="Final Commercial Approval" invisible="not adi_review_started"/>
-
-                    <div class="adi_process_guidance" invisible="not adi_review_started">
-
-                        <i class="fa fa-info-circle adi_process_guidance_icon"/>
-
-                        <span>
-                            Confirm material price and availability,
-                            departmental capacity, risk assessment and
-                            commercial terms before final commercial approval.
-                        </span>
-
-                    </div>
-
-                    <field name="adi_pov_approval_ids" nolabel="1" invisible="not adi_review_started">
+                    <group><field name="adi_pov_review_notes"/><field name="adi_pov_live_summary" readonly="1"/><field name="adi_pov_action_snapshot" invisible="not adi_pov_completed" readonly="1"/></group><separator string="POV actions"/><field name="adi_pov_register_ids" nolabel="1" readonly="1"><tree create="0" delete="0"><field name="adi_summary" string="Action"/><field name="adi_owner_id" string="Owner"/><field name="adi_due_date" string="Due date"/><field name="adi_status" string="Status"/><field name="adi_status_at_approval" string="At approval"/><field name="adi_closed_date" string="Closed on"/></tree></field><div invisible="adi_pov_register_ids">None</div><field name="adi_pov_escalation_reason" readonly="1" invisible="not adi_pov_escalation_reason"/><separator string="POV approval"/><field name="adi_pov_approval_ids" nolabel="1">
 
                         <tree class="adi_approval_table" create="0" delete="0" editable="bottom">
 
-                            <field name="adi_discipline_display" string="Discipline" readonly="1" width="130px"/>
                             <field name="adi_status" readonly="1" decoration-danger="adi_status == 'to_review'" decoration-success="adi_status == 'approved'" decoration-muted="adi_status == 'not_applicable'"/>
 
                             <button name="action_open_reset_wizard" type="object" string="Reset" class="btn btn-outline-danger btn-sm" invisible="not parent.adi_review_started or parent.state not in ('draft', 'sent') or adi_status == 'to_review'"/>
@@ -165,7 +143,10 @@
 
                     </field>
 
-                </page>
+                </div>
+                    <!-- Final Commercial Approval -->
+
+                    </page>
 
             </xpath>
 

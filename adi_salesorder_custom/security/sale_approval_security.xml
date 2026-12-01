@@ -30,4 +30,33 @@
         <field name="domain_force">[(1, '=', 1)]</field>
     </record>
 
+    <!-- Restrict approval records to the user's permitted companies. -->
+    <record id="rule_adi_pov_register_company" model="ir.rule">
+        <field name="name">POV Register: Multi-company</field>
+        <field name="model_id" ref="model_adi_sale_pov_action"/>
+        <field name="domain_force">
+            [('adi_sale_order_id.company_id', 'in', company_ids)]
+        </field>
+    </record>
+
+    <!-- Sales users: own and unassigned Sales Orders. -->
+    <record id="rule_adi_pov_register_own" model="ir.rule">
+        <field name="name">POV Register: Own Documents</field>
+        <field name="model_id" ref="model_adi_sale_pov_action"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="domain_force">
+            ['|',
+            ('adi_sale_order_id.user_id', '=', user.id),
+            ('adi_sale_order_id.user_id', '=', False)]
+        </field>
+    </record>
+
+    <!-- Sales users with All Documents access. -->
+    <record id="rule_adi_pov_register_all" model="ir.rule">
+        <field name="name">POV Register: All Documents</field>
+        <field name="model_id" ref="model_adi_sale_pov_action"/>
+        <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
 </odoo>

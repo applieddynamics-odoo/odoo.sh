@@ -203,7 +203,7 @@ class SaleApproval(models.Model):
         if executive_authorities:
             return executive_authorities.adi_code
 
-        if self.adi_gate == "pov" and self._adi_requires_executive():
+        if self.adi_gate == "pov" and (self._adi_requires_executive() or order.adi_pov_escalation_reason):
             raise AccessError(_("Executive approval is required for this order value or currency."))
 
         # Check departmental authority.
@@ -556,6 +556,7 @@ class SaleApproval(models.Model):
                                        adi_signed_currency_id=order.currency_id.id,
                                        adi_signed_limit=record._adi_limit())
                     order._adi_record_pov()
+                    order._adi_snapshot_register()
 
             # Use the parent ORM method to write validated values,
             # including protected signature evidence.

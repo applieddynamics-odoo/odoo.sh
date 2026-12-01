@@ -158,6 +158,8 @@ class SaleOrder(models.Model):
         for order in self:
             order.adi_workflow_allowed = order._adi_has_workflow_authority()
 
+    adi_pov_register_ids = fields.One2many('adi.sale.pov.action', 'adi_sale_order_id', copy=False)
+    adi_pov_escalation_reason = fields.Text(copy=False, readonly=True)
     adi_pov_completed = fields.Boolean(copy=False, readonly=True)
     adi_pov_completed_by_id = fields.Many2one("res.users", copy=False, readonly=True)
     adi_pov_completed_date = fields.Date(copy=False, readonly=True)
@@ -311,7 +313,7 @@ class SaleOrder(models.Model):
     def action_adi_start_pov(self):
         self._adi_check_pov_user()
         self._adi_check_gate()
-        if self.state != 'sent' or self.adi_pov_completed:
+        if self.state != 'sent' or self.adi_final_signed:
             raise UserError(_('POV can only be initiated once on a sent quotation.'))
         if not self.adi_pov_started:
             super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
@@ -329,6 +331,10 @@ class SaleOrder(models.Model):
         self._adi_check_pov()
         if not self.adi_pov_completed:
             super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self), 'adi_pov_action_snapshot': self._adi_pov_summary() or _('None')})
+
+    def _adi_snapshot_register(self):
+        for entry in self.sudo().adi_pov_register_ids:
+            entry.write({'adi_status_at_approval': entry.adi_status})
 
     def action_adi_complete_pov(self):
         self.ensure_one()
@@ -380,8 +386,15 @@ class SaleOrder(models.Model):
             raise UserError(_("POV checks are editable only during verification."))
         return super(SaleOrder, self).write(vals)
 
+    def _adi_escalate_pov(self, reason):
+        self._adi_check_pov()
+        if self.adi_final_signed:
+            raise UserError(_('POV is already approved.'))
+        self._adi_record_pov()
+        super(SaleOrder, self).write({'adi_pov_escalation_reason': reason})
+
     def write(self, vals):
-        protected = {'adi_pov_action_snapshot','adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
+        protected = {'adi_pov_escalation_reason','adi_pov_action_snapshot','adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
         if protected.intersection(vals):
             raise AccessError(_('Workflow evidence cannot be edited directly.'))
         if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):

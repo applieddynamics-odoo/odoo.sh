@@ -13,29 +13,29 @@
           <field name="adi_order_id" invisible="1" force_save="1"/>
         </group>
         <div class="d-flex align-items-center gap-2 mb-2">
-          <field name="adi_pov_material" nolabel="1"/>
+          <field name="adi_pov_material" nolabel="1" readonly="adi_verified"/>
           <label for="adi_pov_material"/>
         </div>
         <div class="d-flex align-items-center gap-2 mb-2">
-          <field name="adi_pov_capacity" nolabel="1"/>
+          <field name="adi_pov_capacity" nolabel="1" readonly="adi_verified"/>
           <label for="adi_pov_capacity"/>
         </div>
         <div class="d-flex align-items-center gap-2 mb-2">
-          <field name="adi_pov_risk" nolabel="1"/>
+          <field name="adi_pov_risk" nolabel="1" readonly="adi_verified"/>
           <label for="adi_pov_risk"/>
         </div>
         <div class="d-flex align-items-center gap-2 mb-2">
-          <field name="adi_pov_commercial" nolabel="1"/>
+          <field name="adi_pov_commercial" nolabel="1" readonly="adi_verified"/>
           <label for="adi_pov_commercial"/>
         </div>
         <group>
-          <field name="adi_pov_review_notes"/>
+          <field name="adi_pov_review_notes" readonly="adi_verified"/>
           <field name="adi_actions" string="Outstanding POV actions" readonly="1"/>
         </group>
-        <footer>
-          <button name="action_proceed" type="object" string="Final Commercial Approval" class="btn-primary" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
+        <group><field name="adi_verified" invisible="1"/><field name="adi_can_approve" invisible="1"/><field name="adi_has_actions" invisible="1"/><field name="adi_financial_summary"/><field name="adi_escalation_reason"/><field name="adi_comments"/><field name="adi_ack" invisible="not adi_has_actions"/></group><footer>
+          <button name="action_proceed" type="object" string="Approve POV" class="btn-primary" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial) or not adi_can_approve"/>
           <button name="action_request_executive" type="object" string="Request Executive Approval" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
-          <button name="action_add" type="object" string="Add POV Action"/>
+          <button name="action_add" type="object" string="Add POV Action" invisible="adi_verified"/>
           <button name="action_save" type="object" string="Save and Close"/>
           <button string="Cancel" special="cancel"/>
         </footer>
