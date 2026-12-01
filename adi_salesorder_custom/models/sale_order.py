@@ -299,10 +299,11 @@ class SaleOrder(models.Model):
     def action_adi_start_pov(self):
         self._adi_check_pov_user()
         self._adi_check_gate()
-        if self.state != 'sent' or self.adi_pov_started or self.adi_pov_completed:
+        if self.state != 'sent' or self.adi_pov_completed:
             raise UserError(_('POV can only be initiated once on a sent quotation.'))
-        super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
-        return False
+        if not self.adi_pov_started:
+            super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
+        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial')})}
 
     def _adi_check_pov(self):
         self._adi_check_pov_user()

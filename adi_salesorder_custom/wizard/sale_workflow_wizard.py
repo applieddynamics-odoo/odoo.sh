@@ -145,7 +145,8 @@ class SaleWorkflowWizard(models.TransientModel):
             mail = self.env['mail.mail'].sudo().create({
                 'mail_message_id': message.id,
                 'body_html': Markup('<p>%s</p><p><a href="%s">%s</a></p>') % (instructions, url, order.name),
-                'email_to': ','.join(users.mapped('partner_id.email')),
+                'email_to': ','.join(dict.fromkeys((to & users).mapped('partner_id.email'))),
+                'email_cc': ','.join(dict.fromkeys(((cc - to) & users).mapped('partner_id.email'))),
                 'email_from': self.env.user.email_formatted or order.company_id.email_formatted,
                 'auto_delete': False, 'is_notification': True,
             })
@@ -181,6 +182,8 @@ class SaleWorkflowWizard(models.TransientModel):
             order.activity_schedule('adi_salesorder_custom.activity_type_revalidation',
                 user_id=owner.id, date_deadline=self.adi_due_date,
                 adi_review_type_id=t.id,
+                adi_requested_reviewer_ids=[(6, 0, (users & (t.adi_authorised_user_ids | executives)).ids)],
                 summary=_('Contract review revalidation: %s') % t.adi_name,
                 note=Markup('<p>%s</p><p>%s: %s</p>') % (reason, _('Requested reviewers'), ', '.join((users & (t.adi_authorised_user_ids | executives)).mapped('name'))))
+            self._adi_send_internal(order, _('Revalidation required: %s') % t.adi_name, _('Due: %s. Instructions: %s') % (self.adi_due_date.strftime('%d %b %Y'), reason), users & (t.adi_authorised_user_ids | executives), self.env['res.users'].browse())
         return {'type': 'ir.actions.act_window_close'}

@@ -32,4 +32,5 @@ class SalePovWizard(models.TransientModel):
             order.with_user(user).check_access_rights('read')
             order.with_user(user).check_access_rule('read')
             order.activity_schedule('adi_salesorder_custom.activity_type_pov', user_id=user.id, date_deadline=self.adi_due_date, summary=self.adi_summary, note=Markup('<p>%s: %s</p>') % (dict(self._fields['adi_area'].selection).get(self.adi_area,''), reason))
+            self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('POV action required'), _('%s. Due: %s. Details: %s') % (self.adi_summary, self.adi_due_date.strftime('%d %b %Y'), reason), user, self.env['res.users'].browse())
         return {'type':'ir.actions.act_window_close'}

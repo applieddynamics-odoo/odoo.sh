@@ -563,6 +563,8 @@ class SaleApproval(models.Model):
 
             if status_changed:
                 record._post_approval_note()
+                if record.adi_gate == 'pov':
+                    self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('Final Commercial Approval complete'), _('Final Commercial Approval recorded. Review the order for confirmation.'), order.adi_proposal_lead_id, self.env['res.users'].browse())
                 if record.adi_gate == 'proposal' and not was_ready and not order._adi_missing_gate():
                     order._adi_notify_proposal_ready()
 
