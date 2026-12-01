@@ -19,7 +19,7 @@
 
                 <div class="alert alert-warning" role="alert">
 
-                    This approval will be returned to
+                    <i class="fa fa-exclamation-triangle me-2"/><strong>Are you sure you want to reset this approval?</strong><br/>This approval will be returned to
                     "To be reviewed".
 
                     Previous approval evidence and the reason

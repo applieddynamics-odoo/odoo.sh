@@ -13,8 +13,8 @@
                     <field name="adi_cc_ids" invisible="adi_event == 'revalidate'" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
                     <field name="adi_message" required="adi_event == 'revalidate'"/>
                 </group>
-                <div class="alert alert-warning" invisible="adi_event != 'confirm'" role="alert">Confirmation initiates standard Sales Order processing and instructs Finance to commence invoicing. Finance must remain in the To list.</div>
-                <group invisible="adi_event != 'confirm' or not adi_pov_action_summary"><field name="adi_pov_action_summary" readonly="1"/><field name="adi_ack_pov"/></group>
+                <div class="adi_process_guidance" invisible="adi_event != 'confirm'"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Confirmation initiates standard Sales Order processing and instructs Finance to commence invoicing. Finance must remain in the To list.</span></div>
+                <group invisible="adi_event != 'confirm'"><field name="adi_pov_action_summary" string="Outstanding POV actions" readonly="1" invisible="not adi_pov_action_summary"/><div invisible="adi_pov_action_summary">Outstanding POV actions: None</div><field name="adi_ack_pov" invisible="not adi_pov_action_summary"/></group>
                 <footer>
                     <button name="action_execute" type="object" string="Send for Approval" class="btn-primary" invisible="adi_event != 'request'"/>
                     <button name="action_execute" type="object" string="Mark Quotation as Sent" class="btn-primary" invisible="adi_event != 'sent'"/>

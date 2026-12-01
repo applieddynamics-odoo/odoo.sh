@@ -1,5 +1,5 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 
 
 class MailActivity(models.Model):
@@ -8,6 +8,16 @@ class MailActivity(models.Model):
     adi_review_type_id = fields.Many2one('adi.sale.approval.type', readonly=True, copy=False, ondelete='restrict')
 
     adi_requested_reviewer_ids = fields.Many2many('res.users', 'adi_activity_reviewer_rel', 'activity_id', 'user_id', readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        result = super().create(vals_list)
+        pov_type = self.env.ref("adi_salesorder_custom.activity_type_pov", raise_if_not_found=False)
+        for activity in result.filtered(lambda a: pov_type and a.activity_type_id == pov_type and a.res_model == "sale.order"):
+            order = self.env["sale.order"].browse(activity.res_id)
+            if order.adi_pov_completed or not order.adi_pov_started or order.state != "sent":
+                raise UserError(_("POV actions can only be created during verification."))
+        return result
 
     def _adi_check_revalidation_authority(self):
         activity_type = self.env.ref('adi_salesorder_custom.activity_type_revalidation', raise_if_not_found=False)

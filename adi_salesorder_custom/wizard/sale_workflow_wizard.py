@@ -178,12 +178,14 @@ class SaleWorkflowWizard(models.TransientModel):
             raise UserError(_('An outstanding revalidation already exists for a selected discipline. Complete it first.'))
         for t in types:
             reviewers = users & t.adi_authorised_user_ids
-            owner = (reviewers or (users & executives)).sorted('id')[:1]
+            original = (order.adi_proposal_approval_ids | order.adi_pov_approval_ids).sudo().filtered(lambda a: a.adi_approval_type_id == t).mapped('adi_approved_by_id').filtered(lambda u: u.active and not u.share and u in (t.adi_authorised_user_ids | executives))[:1]
+            owner = original or (reviewers or (users & executives)).sorted('id')[:1]
+            recipients = (users & (t.adi_authorised_user_ids | executives)) | owner
             order.activity_schedule('adi_salesorder_custom.activity_type_revalidation',
                 user_id=owner.id, date_deadline=self.adi_due_date,
                 adi_review_type_id=t.id,
-                adi_requested_reviewer_ids=[(6, 0, (users & (t.adi_authorised_user_ids | executives)).ids)],
+                adi_requested_reviewer_ids=[(6, 0, recipients.ids)],
                 summary=_('Contract review revalidation: %s') % t.adi_name,
-                note=Markup('<p>%s</p><p>%s: %s</p>') % (reason, _('Requested reviewers'), ', '.join((users & (t.adi_authorised_user_ids | executives)).mapped('name'))))
-            self._adi_send_internal(order, _('Revalidation required: %s') % t.adi_name, _('Due: %s. Instructions: %s') % (self.adi_due_date.strftime('%d %b %Y'), reason), users & (t.adi_authorised_user_ids | executives), self.env['res.users'].browse())
+                note=Markup('<p>%s</p><p>%s: %s</p>') % (reason, _('Requested reviewers'), ', '.join(recipients.mapped('name'))))
+            self._adi_send_internal(order, _('Revalidation required: %s') % t.adi_name, _('Due: %s. Instructions: %s') % (self.adi_due_date.strftime('%d %b %Y'), reason), recipients, self.env['res.users'].browse())
         return {'type': 'ir.actions.act_window_close'}

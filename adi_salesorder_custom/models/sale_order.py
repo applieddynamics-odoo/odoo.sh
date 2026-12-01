@@ -161,6 +161,18 @@ class SaleOrder(models.Model):
     adi_pov_completed = fields.Boolean(copy=False, readonly=True)
     adi_pov_completed_by_id = fields.Many2one("res.users", copy=False, readonly=True)
     adi_pov_completed_date = fields.Date(copy=False, readonly=True)
+    adi_pov_review_notes = fields.Text(string="Review notes", copy=False, tracking=True)
+    adi_pov_action_snapshot = fields.Text(string="POV actions at approval", copy=False, readonly=True)
+    adi_pov_live_summary = fields.Text(string="Outstanding POV actions", compute="_compute_adi_pov_live_summary")
+
+    @api.depends("activity_ids", "activity_ids.summary", "activity_ids.user_id", "activity_ids.date_deadline")
+    def _compute_adi_pov_live_summary(self):
+        for order in self:
+            order.adi_pov_live_summary = order._adi_pov_summary() or _("None")
+
+    def _adi_pov_summary(self):
+        return "\n".join("%s - %s - %s" % (a.summary or "", a.user_id.name, a.date_deadline.strftime("%d %b %Y")) for a in self._adi_pov_actions())
+
     adi_pov_material = fields.Boolean(string='Material price and availability verified', copy=False)
     adi_pov_capacity = fields.Boolean(string='Departmental load and capacity assessed', copy=False)
     adi_pov_risk = fields.Boolean(string='Risk assessment is current', copy=False)
@@ -303,7 +315,7 @@ class SaleOrder(models.Model):
             raise UserError(_('POV can only be initiated once on a sent quotation.'))
         if not self.adi_pov_started:
             super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
-        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial')})}
+        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes')})}
 
     def _adi_check_pov(self):
         self._adi_check_pov_user()
@@ -316,7 +328,7 @@ class SaleOrder(models.Model):
     def _adi_record_pov(self):
         self._adi_check_pov()
         if not self.adi_pov_completed:
-            super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self)})
+            super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self), 'adi_pov_action_snapshot': self._adi_pov_summary() or _('None')})
 
     def action_adi_complete_pov(self):
         self.ensure_one()
@@ -328,8 +340,8 @@ class SaleOrder(models.Model):
 
     def action_adi_pov_action(self):
         self._adi_check_pov_user()
-        if not (self.adi_pov_started or self.adi_pov_completed):
-            raise UserError(_('Initiate POV first.'))
+        if not self.adi_pov_started or self.adi_pov_completed or self.state != 'sent':
+            raise UserError(_('POV actions can only be created during verification.'))
         return self._adi_open_pov_wizard('action')
 
     def action_adi_reset_pov(self):
@@ -361,15 +373,19 @@ class SaleOrder(models.Model):
         message.sudo().write({'adi_contract_evidence': True})
         return message
 
+    def _adi_save_pov_checks(self, vals):
+        self.ensure_one()
+        self._adi_check_pov_user()
+        if self.state != "sent" or not self.adi_pov_started or self.adi_pov_completed:
+            raise UserError(_("POV checks are editable only during verification."))
+        return super(SaleOrder, self).write(vals)
+
     def write(self, vals):
-        protected = {'adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
+        protected = {'adi_pov_action_snapshot','adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
         if protected.intersection(vals):
             raise AccessError(_('Workflow evidence cannot be edited directly.'))
         if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):
-            for order in self:
-                order._adi_check_pov_user()
-                if order.state != 'sent' or not order.adi_pov_started or order.adi_pov_completed:
-                    raise UserError(_('POV checks are editable only during verification.'))
+            raise AccessError(_('Use the POV verification wizard to change checks.'))
 
         # Guard direct state writes as well as standard action methods.
         if vals.get('state') in ('sent', 'sale'):

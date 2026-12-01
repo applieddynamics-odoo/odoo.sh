@@ -12,9 +12,12 @@ class SalePovCheckWizard(models.TransientModel):
     adi_pov_risk = fields.Boolean(string='Risk assessment is current')
     adi_pov_commercial = fields.Boolean(string='Commercial terms verified')
 
+    adi_pov_review_notes = fields.Text(string="Review notes")
+    adi_actions = fields.Text(related="adi_order_id.adi_pov_live_summary", readonly=True)
+
     def _save_checks(self):
         self.ensure_one()
-        self.adi_order_id.write({name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial')})
+        self.adi_order_id._adi_save_pov_checks({name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes')})
         return self.adi_order_id
 
     def action_save(self):
