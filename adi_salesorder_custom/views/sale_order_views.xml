@@ -23,12 +23,12 @@
             <xpath expr="//header/button[@id='action_confirm']" position="attributes">
                 <attribute name="name">action_adi_confirm</attribute>
                 <attribute name="class">btn-primary</attribute>
-                <attribute name="invisible" add="not adi_confirm_ready or not adi_workflow_allowed" separator=" or "/>
+                <attribute name="invisible">state != 'sent' or not adi_confirm_ready or not adi_workflow_allowed</attribute>
             </xpath>
             <xpath expr="//header/button[@name='action_confirm' and not(@id)]" position="attributes">
                 <attribute name="name">action_adi_confirm</attribute>
                 <attribute name="class">btn-primary</attribute>
-                <attribute name="invisible" add="not adi_confirm_ready or not adi_workflow_allowed" separator=" or "/>
+                <attribute name="invisible">True</attribute>
             </xpath>
             <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
                 <field name="adi_proposal_ready" invisible="1"/><field name="adi_review_started" invisible="1"/>

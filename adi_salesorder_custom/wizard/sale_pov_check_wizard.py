@@ -58,7 +58,7 @@ class SalePovCheckWizard(models.TransientModel):
         if order._adi_pov_actions() and not self.adi_ack:
             raise UserError(_('Acknowledge the outstanding delivery actions.'))
         order.adi_pov_approval_ids._adi_write_decision({'adi_status':'approved','adi_comments':self.adi_comments}, final_wizard=True)
-        return {'type':'ir.actions.act_window_close'}
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def action_request_executive(self):
         order = self._save_checks()

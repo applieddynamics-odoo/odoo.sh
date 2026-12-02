@@ -140,14 +140,14 @@ class SaleWorkflowWizard(models.TransientModel):
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({
             'model': order._name, 'res_id': order.id,
-            'subject': False, 'body': note, 'adi_contract_evidence': True,
+            'subject': self._adi_subject(), 'body': note, 'adi_contract_evidence': True,
             'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
             'author_id': self.env.user.partner_id.id,
             'partner_ids': [(6, 0, partners.ids)],
         })
         if to_email or cc_email:
             mail = self.env['mail.mail'].sudo().create({
-                'subject': self._adi_subject(), 'body_html': body,
+                'mail_message_id': message.id, 'body_html': body,
                 'email_to': ','.join(to_email), 'email_cc': ','.join(cc_email),
                 'email_from': self.env.user.email_formatted or order.company_id.email_formatted,
                 'auto_delete': False, 'is_notification': True,
@@ -165,7 +165,7 @@ class SaleWorkflowWizard(models.TransientModel):
         partners = users.mapped('partner_id')
         if chatter:
             message = self.env['mail.message'].sudo().create({
-                'model': order._name, 'res_id': order.id, 'subject': False,
+                'model': order._name, 'res_id': order.id, 'subject': '%s - %s' % (order.name, subject),
                 'body': Markup('<p>%s</p>') % (('POV: Executive approval requested' if subject == _('Executive approval required') else subject) + (': ' + instructions if subject == _('Executive approval required') or subject == _('Revalidation complete') or subject.startswith(_('Revalidation required:')) else '')), 'adi_contract_evidence': True,
                 'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
                 'author_id': self.env.user.partner_id.id, 'partner_ids': [(6, 0, partners.ids)],
@@ -173,7 +173,7 @@ class SaleWorkflowWizard(models.TransientModel):
         if partners:
             url = '%s/web#id=%s&model=sale.order&view_type=form' % (order.get_base_url(), order.id)
             mail = self.env['mail.mail'].sudo().create({
-                'subject': '%s - %s' % (order.name, subject),
+                **({'mail_message_id': message.id} if chatter else {'subject': '%s - %s' % (order.name, subject)}),
                 'body_html': Markup('<p>%s</p><p><a href="%s">%s</a></p>') % (instructions, url, order.name),
                 'email_to': ','.join(dict.fromkeys((to & users).mapped('partner_id.email'))),
                 'email_cc': ','.join(dict.fromkeys(((cc - to) & users).mapped('partner_id.email'))),

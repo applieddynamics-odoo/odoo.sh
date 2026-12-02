@@ -1,6 +1,6 @@
 {
     'name': 'ADI Sales Order Customisations',
-    'version': '17.0.1.18.1',
+    'version': '17.0.1.18.2',
     'summary': 'ADI Sales and Contract Review process enhancements',
     'author': 'Applied Dynamics International',
     'category': 'Sales/Sales',
