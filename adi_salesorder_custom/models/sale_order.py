@@ -236,10 +236,6 @@ class SaleOrder(models.Model):
                     missing.append(_('Executive financial approval required'))
                 if approval.adi_signed_currency_id and (approval.adi_signed_currency_id != order.currency_id or order.currency_id.compare_amounts(order.amount_untaxed, approval.adi_signed_amount) > 0):
                     missing.append(_('Order value or currency changed after approval'))
-        review_type = self.env.ref('adi_salesorder_custom.activity_type_revalidation', raise_if_not_found=False)
-        if final and review_type and order.sudo().activity_ids.filtered(
-            lambda a: a.activity_type_id == review_type):
-            missing.append(_('Outstanding contract review revalidation'))
         return missing
 
     def _adi_check_gate(self, final=False):
