@@ -235,29 +235,15 @@ class SaleApproval(models.Model):
             self._fields['adi_approval_authority'].selection
         )
 
-        body = Markup(
-            "<p><strong>Contract Review Approval</strong></p>"
-            "<ul>"
-            "<li>Approval: %s - %s</li>"
-            "<li>Approved by: %s - %s: %s</li>"
-            "</ul>"
-        ) % (
-            self.adi_approval_type_id.adi_name,
-            status_labels[self.adi_status],
-            self.adi_approved_by_name,
-            authority_labels[self.adi_approval_authority],
-            self.adi_approval_date.strftime('%d %b %Y'),
-        )
+        order = self.adi_sale_order_id
+        date = self.adi_approval_date.strftime('%d %b %Y')
+        authority = authority_labels[self.adi_approval_authority]
+        if self.adi_gate == 'pov':
+            wording = 'Verified and approved' if order.adi_pov_completed_by_id == self.adi_approved_by_id else 'Approved'
+            body = Markup('<p><strong>POV:</strong> %s by %s (%s): %s</p>') % (wording, self.adi_approved_by_name, authority, date)
+        else:
+            body = Markup('<p><strong>Contract Review:</strong> %s - %s by %s (%s): %s</p>') % (self.adi_approval_type_id.adi_name, status_labels[self.adi_status], self.adi_approved_by_name, authority, date)
 
-        if self.adi_sale_order_id.adi_proposal_lead_id.id == (
-            self.adi_approved_by_id.id
-        ):
-            body += Markup(
-                "<p>Executive self-approval.</p>"
-            )
-
-        if self.adi_gate == "pov":
-            body = Markup("<p><strong>Purchase Order Verification - Complete</strong></p>") + body
         if self.adi_comments:
             body += Markup(
                 "<p><strong>Comments:</strong> %s</p>"
@@ -565,7 +551,7 @@ class SaleApproval(models.Model):
             if status_changed:
                 record._post_approval_note()
                 if record.adi_gate == 'pov':
-                    self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('Final Commercial Approval complete'), _('Final Commercial Approval recorded. Review the order for confirmation.'), order.adi_proposal_lead_id, self.env['res.users'].browse())
+                    self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('Final Commercial Approval complete'), _('Final Commercial Approval recorded. Review the order for confirmation.'), order.adi_proposal_lead_id, self.env['res.users'].browse(), chatter=False)
                 if record.adi_gate == 'proposal' and not was_ready and not order._adi_missing_gate():
                     order._adi_notify_proposal_ready()
 

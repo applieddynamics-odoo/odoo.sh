@@ -12,6 +12,15 @@ class SaleWorkflowWizard(models.TransientModel):
                                   ('confirm', 'Confirm Sales Order'), ('revalidate', 'Request Revalidation')], required=True, readonly=True)
     adi_to_ids = fields.Many2many('res.users', 'adi_workflow_to_rel', 'wizard_id', 'user_id',
                                  string='To - Action required', domain=[('active', '=', True), ('share', '=', False)])
+    adi_systems_ids = fields.Many2many('res.users', 'adi_workflow_systems_rel', 'wizard_id', 'user_id', string='Systems Approval')
+    adi_systems_eligible_ids = fields.Many2many('res.users', compute='_compute_discipline_recipients')
+    adi_systems__required = fields.Boolean(compute='_compute_discipline_recipients')
+    adi_software_ids = fields.Many2many('res.users', 'adi_workflow_software_rel', 'wizard_id', 'user_id', string='Software Approval')
+    adi_software_eligible_ids = fields.Many2many('res.users', compute='_compute_discipline_recipients')
+    adi_software__required = fields.Boolean(compute='_compute_discipline_recipients')
+    adi_commercial_ids = fields.Many2many('res.users', 'adi_workflow_commercial_rel', 'wizard_id', 'user_id', string='Commercial Approval')
+    adi_commercial_eligible_ids = fields.Many2many('res.users', compute='_compute_discipline_recipients')
+    adi_commercial__required = fields.Boolean(compute='_compute_discipline_recipients')
     adi_cc_ids = fields.Many2many('res.users', 'adi_workflow_cc_rel', 'wizard_id', 'user_id',
                                  string='CC - For information', domain=[('active', '=', True), ('share', '=', False)])
     adi_review_type_ids = fields.Many2many('adi.sale.approval.type', string='Disciplines', domain=[('adi_gate', 'in', ['proposal', 'pov'])])
@@ -20,6 +29,14 @@ class SaleWorkflowWizard(models.TransientModel):
 
     adi_ack_pov = fields.Boolean(string='I acknowledge outstanding POV actions and agree to proceed')
     adi_pov_action_summary = fields.Text(compute='_compute_pov_actions')
+
+    @api.depends('adi_order_id', 'adi_order_id.adi_proposal_approval_ids.adi_status')
+    def _compute_discipline_recipients(self):
+        for wizard in self:
+            for code in ('systems', 'software', 'commercial'):
+                lines = wizard.adi_order_id.adi_proposal_approval_ids.sudo().filtered(lambda l: l.adi_status == 'to_review' and l.adi_approval_type_id.adi_code == code)
+                wizard['adi_%s_required' % code] = bool(lines)
+                wizard['adi_%s_eligible_ids' % code] = lines.mapped('adi_approval_type_id.adi_authorised_user_ids').filtered(lambda u: u.active and not u.share)
 
     @api.depends('adi_order_id', 'adi_order_id.activity_ids')
     def _compute_pov_actions(self):
@@ -52,8 +69,12 @@ class SaleWorkflowWizard(models.TransientModel):
             cc = users(['ceo', 'coo']) | (order.adi_proposal_approval_ids | order.adi_pov_approval_ids).sudo().mapped('adi_approved_by_id')
         to = to.filtered(lambda u: u.active and not u.share and (event in ('confirm', 'sent') or u.id != self.env.uid))
         cc = (cc - to).filtered(lambda u: u.active and not u.share and u.id != self.env.uid)
-        return {'adi_order_id': order.id, 'adi_event': event,
+        vals = {'adi_order_id': order.id, 'adi_event': event,
                 'adi_to_ids': [(6, 0, to.ids)], 'adi_cc_ids': [(6, 0, cc.ids)]}
+        if event == 'request':
+            for code in ('systems', 'software', 'commercial'):
+                vals['adi_%s_ids' % code] = [(6, 0, (users([code]) & to).ids)] if code in order.adi_proposal_approval_ids.filtered(lambda l: l.adi_status == 'to_review').mapped('adi_approval_type_id.adi_code') else [(6, 0, [])]
+        return vals
 
     def _adi_subject(self):
         self.ensure_one()
@@ -68,6 +89,13 @@ class SaleWorkflowWizard(models.TransientModel):
         if event == 'revalidate':
             return self._adi_schedule_revalidation(order)
         to = self.adi_to_ids.sudo()
+        if event == 'request':
+            to = self.env['res.users'].sudo().browse()
+            for code in ('systems', 'software', 'commercial'):
+                selected = self['adi_%s_ids' % code].sudo()
+                if not selected <= self['adi_%s_eligible_ids' % code].sudo():
+                    raise UserError(_('Invalid or no longer eligible approval recipient for %s.') % code)
+                to |= selected
         cc = self.adi_cc_ids.sudo() - to
         if event == 'confirm':
             finance = self.env['adi.sale.approval.type'].sudo().search([('adi_code', '=', 'finance')]).adi_authorised_user_ids
@@ -88,14 +116,15 @@ class SaleWorkflowWizard(models.TransientModel):
             return result
         to_email = addresses(to)
         cc_email = [e for e in addresses(cc) if e not in to_email]
+        reminder = event == 'request' and bool(order.adi_review_started)
         if event == 'request':
             order._adi_start_review()
         if event == 'confirm':
             if order._adi_pov_actions() and not self.adi_ack_pov:
                 raise UserError(_('Acknowledge outstanding POV actions before confirmation.'))
-            order.with_context(validate_analytic=True, send_email=False).action_confirm()
+            order.with_context(validate_analytic=True, send_email=False, tracking_disable=True).action_confirm()
         elif event == 'sent':
-            order.with_context(validate_analytic=True).action_quotation_sent()
+            order.with_context(validate_analytic=True, tracking_disable=True).action_quotation_sent()
         messages = {'request': 'Please review the quotation and record the applicable approvals in Odoo.',
                     'sent': 'The quotation has been marked as released to the customer.',
                     'confirm': 'The Sales Order is confirmed. Finance: please commence invoicing in accordance with the agreed commercial terms.'}
@@ -106,44 +135,45 @@ class SaleWorkflowWizard(models.TransientModel):
         # One linked message, with a separate email body on its delegated mail.
         # Explicit recipients only: do not invoke follower notification fan-out.
         partners = (to | cc).mapped('partner_id')
-        note = Markup('<p>%s</p>') % {'request': 'Internal approval requested', 'sent': 'External release recorded.', 'confirm': 'Finance instructed to commence invoicing.'}[event]
+        note = Markup('<p>%s</p>') % {'request': 'Outstanding Proposal Approvals requested' if reminder else 'Proposal Approval requested', 'sent': 'Proposal released', 'confirm': 'Sales Order confirmed'}[event]
         if self.adi_message and event != 'request':
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({
             'model': order._name, 'res_id': order.id,
-            'subject': self._adi_subject(), 'body': note, 'adi_contract_evidence': True,
+            'subject': False, 'body': note, 'adi_contract_evidence': True,
             'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
             'author_id': self.env.user.partner_id.id,
             'partner_ids': [(6, 0, partners.ids)],
         })
         if to_email or cc_email:
             mail = self.env['mail.mail'].sudo().create({
-                'mail_message_id': message.id, 'body_html': body,
+                'subject': self._adi_subject(), 'body_html': body,
                 'email_to': ','.join(to_email), 'email_cc': ','.join(cc_email),
                 'email_from': self.env.user.email_formatted or order.company_id.email_formatted,
                 'auto_delete': False, 'is_notification': True,
             })
             self.env['mail.notification'].sudo().create([
-                {'mail_message_id': message.id, 'mail_mail_id': mail.id,
+                {'mail_message_id': mail.mail_message_id.id, 'mail_mail_id': mail.id,
                  'res_partner_id': partner.id, 'notification_type': 'email',
                  'notification_status': 'ready'} for partner in partners
             ])
         return {'type': 'ir.actions.act_window_close'}
 
     @api.model
-    def _adi_send_internal(self, order, subject, instructions, to, cc):
+    def _adi_send_internal(self, order, subject, instructions, to, cc, chatter=True):
         users = (to | cc).sudo().filtered(lambda u: u.active and not u.share and tools.email_normalize(u.partner_id.email or ''))
         partners = users.mapped('partner_id')
-        message = self.env['mail.message'].sudo().create({
-            'model': order._name, 'res_id': order.id, 'subject': '%s - %s' % (order.name, subject),
-            'body': Markup('<p>%s</p>') % subject, 'adi_contract_evidence': True,
-            'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
-            'author_id': self.env.user.partner_id.id, 'partner_ids': [(6, 0, partners.ids)],
-        })
+        if chatter:
+            message = self.env['mail.message'].sudo().create({
+                'model': order._name, 'res_id': order.id, 'subject': False,
+                'body': Markup('<p>%s</p>') % (('POV: Executive approval requested' if subject == _('Executive approval required') else subject) + (': ' + instructions if subject == _('Executive approval required') or subject == _('Revalidation complete') or subject.startswith(_('Revalidation required:')) else '')), 'adi_contract_evidence': True,
+                'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
+                'author_id': self.env.user.partner_id.id, 'partner_ids': [(6, 0, partners.ids)],
+            })
         if partners:
             url = '%s/web#id=%s&model=sale.order&view_type=form' % (order.get_base_url(), order.id)
             mail = self.env['mail.mail'].sudo().create({
-                'mail_message_id': message.id,
+                'subject': '%s - %s' % (order.name, subject),
                 'body_html': Markup('<p>%s</p><p><a href="%s">%s</a></p>') % (instructions, url, order.name),
                 'email_to': ','.join(dict.fromkeys((to & users).mapped('partner_id.email'))),
                 'email_cc': ','.join(dict.fromkeys(((cc - to) & users).mapped('partner_id.email'))),
@@ -151,7 +181,7 @@ class SaleWorkflowWizard(models.TransientModel):
                 'auto_delete': False, 'is_notification': True,
             })
             self.env['mail.notification'].sudo().create([
-                {'mail_message_id': message.id, 'mail_mail_id': mail.id, 'res_partner_id': partner.id,
+                {'mail_message_id': mail.mail_message_id.id, 'mail_mail_id': mail.id, 'res_partner_id': partner.id,
                  'notification_type': 'email', 'notification_status': 'ready'} for partner in partners])
 
     def _adi_schedule_revalidation(self, order):

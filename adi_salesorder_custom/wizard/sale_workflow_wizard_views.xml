@@ -9,7 +9,16 @@
                     <field name="adi_event" invisible="1"/>
                     <field name="adi_review_type_ids" widget="many2many_tags" invisible="adi_event != 'revalidate'" required="adi_event == 'revalidate'" options="{'no_create': True}"/>
                     <field name="adi_due_date" invisible="adi_event != 'revalidate'" required="adi_event == 'revalidate'"/>
-                    <field name="adi_to_ids" invisible="adi_event == 'revalidate' and not adi_review_type_ids" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_systems_eligible_ids" invisible="1"/>
+                    <field name="adi_systems_required" invisible="1"/>
+                    <field name="adi_systems_ids" invisible="adi_event != 'request' or not adi_systems_required" domain="[('id', 'in', adi_systems_eligible_ids)]" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_software_eligible_ids" invisible="1"/>
+                    <field name="adi_software_required" invisible="1"/>
+                    <field name="adi_software_ids" invisible="adi_event != 'request' or not adi_software_required" domain="[('id', 'in', adi_software_eligible_ids)]" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_commercial_eligible_ids" invisible="1"/>
+                    <field name="adi_commercial_required" invisible="1"/>
+                    <field name="adi_commercial_ids" invisible="adi_event != 'request' or not adi_commercial_required" domain="[('id', 'in', adi_commercial_eligible_ids)]" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_to_ids" invisible="adi_event == 'request' or (adi_event == 'revalidate' and not adi_review_type_ids)" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
                     <field name="adi_cc_ids" invisible="adi_event == 'revalidate'" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
                     <field name="adi_message" required="adi_event == 'revalidate'"/>
                 </group>
