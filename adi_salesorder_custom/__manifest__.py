@@ -1,6 +1,6 @@
 {
     'name': 'ADI Sales Order Customisations',
-    'version': '17.0.1.18.3',
+    'version': '17.0.1.18.4',
     'summary': 'ADI Sales and Contract Review process enhancements',
     'author': 'Applied Dynamics International',
     'category': 'Sales/Sales',
@@ -32,6 +32,7 @@
     'assets': {
         'web.assets_backend': [
             'adi_salesorder_custom/static/src/scss/process_guidance.scss',
+            'adi_salesorder_custom/static/src/xml/contract_review_message.xml',
         ],
     },
 

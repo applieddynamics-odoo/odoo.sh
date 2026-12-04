@@ -7,6 +7,9 @@ class MailMessage(models.Model):
 
     adi_contract_evidence = fields.Boolean(copy=False, readonly=True)
 
+    def _get_message_format_fields(self):
+        return super()._get_message_format_fields() + ['adi_contract_evidence']
+
     def write(self, vals):
         protected = {'body', 'subject', 'model', 'res_id', 'author_id',
                      'date', 'message_type', 'subtype_id', 'adi_contract_evidence'}
