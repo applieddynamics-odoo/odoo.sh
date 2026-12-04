@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="adi_salesorder_custom.ContractReviewMessage" t-inherit="mail.Message" t-inherit-mode="extension">
-        <xpath expr="//em[@t-if='message.subject and !message.isSubjectSimilarToOriginThreadName and !message.isSubjectDefault']" position="attributes">
-            <attribute name="t-if">message.subject and !message.isSubjectSimilarToOriginThreadName and !message.isSubjectDefault and !(message.model === 'sale.order' and message.adi_contract_evidence)</attribute>
+        <xpath expr="//em[contains(@t-if, 'message.subject')]" position="attributes">
+            <attribute name="t-if" add="and !(message.model === 'sale.order' and message.adi_contract_evidence)" separator=" "/>
         </xpath>
     </t>
 </templates>
