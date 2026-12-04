@@ -23,7 +23,13 @@
                     <field name="adi_message" required="adi_event == 'revalidate'"/>
                 </group>
                 <div class="adi_process_guidance" invisible="adi_event != 'confirm'"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Confirmation initiates standard Sales Order processing and instructs Finance to commence invoicing. Finance must remain in the To list.</span></div>
-                <group invisible="adi_event != 'confirm'"><field name="adi_pov_action_summary" string="Outstanding POV actions" readonly="1" invisible="not adi_pov_action_summary"/><div invisible="adi_pov_action_summary">Outstanding POV actions: None</div><field name="adi_ack_pov" invisible="not adi_pov_action_summary"/></group>
+                <div class="adi_pov_wizard_layout" invisible="adi_event != 'confirm'">
+                    <div class="adi_pov_summary_row">
+                        <label for="adi_pov_action_summary" string="Outstanding POV actions"/>
+                        <div><field name="adi_pov_action_summary" nolabel="1" readonly="1" invisible="not adi_pov_action_summary"/><span invisible="adi_pov_action_summary">None</span></div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2" invisible="not adi_pov_action_summary"><field name="adi_ack_pov" nolabel="1"/><label for="adi_ack_pov"/></div>
+                </div>
                 <footer>
                     <button name="action_execute" type="object" string="Send for Approval" class="btn-primary" invisible="adi_event != 'request'"/>
                     <button name="action_execute" type="object" string="Mark Quotation as Sent" class="btn-primary" invisible="adi_event != 'sent'"/>

@@ -28,16 +28,47 @@
           <field name="adi_pov_commercial" nolabel="1" readonly="adi_verified"/>
           <label for="adi_pov_commercial"/>
         </div>
-        <group>
-          <field name="adi_pov_review_notes" readonly="adi_verified"/>
-          <field name="adi_actions" string="Outstanding POV actions" readonly="1"/>
-        </group>
-        <group><field name="adi_verified" invisible="1"/><field name="adi_can_approve" invisible="1"/><field name="adi_has_actions" invisible="1"/><field name="adi_financial_summary"/><field name="adi_escalation_reason"/><field name="adi_comments"/><field name="adi_ack" invisible="not adi_has_actions"/></group><footer>
+        <div class="adi_pov_wizard_layout">
+          <label for="adi_pov_review_notes"/>
+          <div class="adi_pov_text_entry mb-3"><field name="adi_pov_review_notes" nolabel="1" readonly="adi_verified"/></div>
+          <div class="adi_pov_summary_row"><label for="adi_actions" string="Outstanding POV actions"/><field name="adi_actions" nolabel="1" readonly="1"/></div>
+          <div class="adi_pov_summary_row"><label for="adi_financial_summary"/><field name="adi_financial_summary" nolabel="1"/></div>
+          <label for="adi_comments"/>
+          <div class="adi_pov_text_entry mb-3"><field name="adi_comments" nolabel="1"/></div>
+          <field name="adi_verified" invisible="1"/>
+          <field name="adi_can_approve" invisible="1"/>
+          <field name="adi_has_actions" invisible="1"/>
+          <div class="d-flex align-items-center gap-2" invisible="not adi_has_actions"><field name="adi_ack" nolabel="1"/><label for="adi_ack"/></div>
+        </div>
+        <footer>
           <button name="action_proceed" type="object" string="Approve POV" class="btn-primary" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial) or not adi_can_approve"/>
-          <button name="action_request_executive" type="object" string="Request Executive Approval" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial)"/>
+          <button name="action_request_executive" type="object" string="Request Executive Approval" class="btn-secondary" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial) or not adi_can_approve"/>
+          <button name="action_request_executive" type="object" string="Request Executive Approval" class="btn-primary" invisible="not (adi_pov_material and adi_pov_capacity and adi_pov_risk and adi_pov_commercial) or adi_can_approve"/>
           <button name="action_add" type="object" string="Add POV Action" invisible="adi_verified"/>
           <button name="action_save" type="object" string="Save and Close"/>
           <button string="Cancel" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="view_sale_pov_escalation_form" model="ir.ui.view">
+    <field name="name">adi.sale.pov.escalation.form</field>
+    <field name="model">adi.sale.pov.check.wizard</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <form string="Request Executive Approval">
+        <field name="adi_financial_escalation" invisible="1"/>
+        <div class="adi_process_guidance" invisible="not adi_financial_escalation"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Executive approval is required by the financial authority rules. Additional comments are optional.</span></div>
+        <div class="adi_process_guidance" invisible="adi_financial_escalation"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Identify the contractual concerns or risks requiring executive approval.</span></div>
+        <div class="adi_pov_wizard_layout">
+          <div class="adi_pov_summary_row"><label for="adi_financial_summary"/><field name="adi_financial_summary" nolabel="1"/></div>
+          <label for="adi_escalation_reason" string="Reason for executive approval" invisible="adi_financial_escalation"/>
+          <label for="adi_escalation_reason" string="Additional comments (optional)" invisible="not adi_financial_escalation"/>
+          <div class="adi_pov_text_entry"><field name="adi_escalation_reason" nolabel="1"/></div>
+        </div>
+        <footer>
+          <button name="action_submit_executive" type="object" string="Request Approval" class="btn-primary"/>
+          <button name="action_back_to_pov" type="object" string="Cancel" class="btn-secondary"/>
         </footer>
       </form>
     </field>

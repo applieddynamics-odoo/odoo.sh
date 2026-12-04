@@ -21,7 +21,8 @@ class SalePovCheckWizard(models.TransientModel):
     adi_ack = fields.Boolean(string='I acknowledge the outstanding delivery actions')
     adi_has_actions = fields.Boolean(compute='_compute_authority')
     adi_can_approve = fields.Boolean(compute='_compute_authority')
-    adi_financial_summary = fields.Char(compute='_compute_authority')
+    adi_financial_summary = fields.Char(string='Contract Value', compute='_compute_authority')
+    adi_financial_escalation = fields.Boolean(compute='_compute_authority')
 
     @api.depends('adi_order_id')
     def _compute_authority(self):
@@ -30,8 +31,10 @@ class SalePovCheckWizard(models.TransientModel):
             approval = order.adi_pov_approval_ids
             wizard.adi_has_actions = bool(order and order._adi_pov_actions())
             wizard.adi_can_approve = False
+            wizard.adi_financial_escalation = False
             wizard.adi_financial_summary = False
             if len(approval) == 1:
+                wizard.adi_financial_escalation = approval._adi_requires_executive()
                 wizard.adi_financial_summary = '%s %s / limit %s - %s' % (order.currency_id.name, format(order.amount_untaxed, ',.2f'), format(approval._adi_limit(), ',.2f'), _('Executive approval required') if approval._adi_requires_executive() or order.adi_pov_escalation_reason else _('Departmental approval permitted'))
                 try:
                     approval._get_approval_authority()
@@ -61,6 +64,28 @@ class SalePovCheckWizard(models.TransientModel):
         return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def action_request_executive(self):
+        self.ensure_one()
+        order = self.adi_order_id
+        order._adi_check_pov_user()
+        order._adi_check_gate()
+        if order.state != 'sent' or order.adi_final_signed:
+            raise UserError(_('Executive approval is not required or is already recorded.'))
+        if not all(self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial')):
+            raise UserError(_('Complete all four POV checks.'))
+        self.adi_escalation_reason = False
+        return self._adi_dialog('view_sale_pov_escalation_form', _('Request Executive Approval'))
+
+    def _adi_dialog(self, view, title):
+        self.ensure_one()
+        return {'type': 'ir.actions.act_window', 'name': title,
+                'res_model': self._name, 'res_id': self.id,
+                'views': [(self.env.ref('adi_salesorder_custom.' + view).id, 'form')],
+                'target': 'new'}
+
+    def action_back_to_pov(self):
+        return self._adi_dialog('view_sale_pov_check_wizard_form', _('Purchase Order Verification'))
+
+    def action_submit_executive(self):
         order = self._save_checks()
         order._adi_check_pov()
         order._adi_check_gate()
@@ -70,7 +95,9 @@ class SalePovCheckWizard(models.TransientModel):
         reason = (self.adi_escalation_reason or '').strip()
         if not reason and not approval._adi_requires_executive():
             raise UserError(_('Enter the reason for discretionary executive approval.'))
-        reason = reason or _('Financial authority threshold reached.')
+        if approval._adi_requires_executive():
+            financial_reason = _('Financial authority threshold reached or no departmental limit configured.')
+            reason = financial_reason + ('\n' + reason if reason else '')
         order._adi_escalate_pov(reason)
         users = self.env['adi.sale.approval.type'].sudo().search([('adi_code', 'in', ['ceo', 'coo'])]).mapped('adi_authorised_user_ids').filtered(lambda u: u.active and not u.share and u.partner_id.email)
         if not users:

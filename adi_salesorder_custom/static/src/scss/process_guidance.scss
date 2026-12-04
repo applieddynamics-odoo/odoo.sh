@@ -55,3 +55,25 @@
     .adi_pov_signature_table th[data-name="adi_approved_by_name"] { width: 18%; }
     .adi_pov_signature_table th[data-name="adi_approval_date"] { width: 14%; }
 }
+
+/* Scoped wizard layout; no shared mail or Helpdesk styling. */
+.adi_pov_wizard_layout {
+    .adi_pov_summary_row {
+        display: grid;
+        grid-template-columns: minmax(max-content, 15rem) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+        margin: .6rem 0;
+    }
+    .adi_pov_text_entry {
+        border: 1px solid #d8dadd;
+        border-radius: 4px;
+        padding: .4rem .6rem;
+        min-height: 4rem;
+        .o_field_widget { width: 100%; }
+        textarea { min-height: 3rem; }
+    }
+    @media (max-width: 576px) {
+        .adi_pov_summary_row { grid-template-columns: 1fr; gap: .25rem; }
+    }
+}
