@@ -135,7 +135,8 @@ class SaleWorkflowWizard(models.TransientModel):
         # One linked message, with a separate email body on its delegated mail.
         # Explicit recipients only: do not invoke follower notification fan-out.
         partners = (to | cc).mapped('partner_id')
-        note = Markup('<p>%s</p>') % {'request': 'Outstanding Proposal Approvals requested' if reminder else 'Proposal Approval requested', 'sent': 'Proposal released', 'confirm': 'Sales Order confirmed'}[event]
+        note_template = Markup('<p>%s</p>') if reminder else Markup('<p><strong style="color: #008c95;">%s</strong></p>')
+        note = note_template % {'request': 'Outstanding Proposal Approvals requested' if reminder else 'Proposal Approval requested', 'sent': 'Proposal released', 'confirm': 'Sales Order confirmed'}[event]
         if self.adi_message and event != 'request':
             note += Markup('<p>%s</p>') % self.adi_message
         message = self.env['mail.message'].sudo().create({
@@ -164,9 +165,21 @@ class SaleWorkflowWizard(models.TransientModel):
         users = (to | cc).sudo().filtered(lambda u: u.active and not u.share and tools.email_normalize(u.partner_id.email or ''))
         partners = users.mapped('partner_id')
         if chatter:
+            if subject == 'Proposal approvals complete':
+                note = Markup('<p><strong style="color: #008c95;">%s</strong></p>') % subject
+            elif subject == _('Executive approval required'):
+                note = Markup('<p>%s</p><p>%s</p>') % (_('POV: Executive approval requested'), instructions)
+            elif subject.startswith(_('Revalidation required:')):
+                note = Markup('<p>%s</p><p>%s</p>') % (subject, instructions)
+            elif subject == _('Revalidation complete'):
+                prefix = _('Contract review revalidation: %s').split('%s', 1)[0]
+                detail = instructions[len(prefix):] if prefix and instructions.startswith(prefix) else instructions
+                note = Markup('<p>%s: %s</p>') % (subject, detail)
+            else:
+                note = Markup('<p>%s</p>') % subject
             message = self.env['mail.message'].sudo().create({
                 'model': order._name, 'res_id': order.id, 'subject': '%s - %s' % (order.name, subject),
-                'body': Markup('<p>%s</p>') % (('POV: Executive approval requested' if subject == _('Executive approval required') else subject) + (': ' + instructions if subject == _('Executive approval required') or subject == _('Revalidation complete') or subject.startswith(_('Revalidation required:')) else '')), 'adi_contract_evidence': True,
+                'body': note, 'adi_contract_evidence': True,
                 'message_type': 'comment', 'subtype_id': self.env.ref('mail.mt_note').id,
                 'author_id': self.env.user.partner_id.id, 'partner_ids': [(6, 0, partners.ids)],
             })

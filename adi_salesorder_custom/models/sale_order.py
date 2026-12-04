@@ -170,7 +170,7 @@ class SaleOrder(models.Model):
     adi_pov_completed = fields.Boolean(copy=False, readonly=True)
     adi_pov_completed_by_id = fields.Many2one("res.users", copy=False, readonly=True)
     adi_pov_completed_date = fields.Date(copy=False, readonly=True)
-    adi_pov_review_notes = fields.Text(string="Review notes", copy=False, tracking=True)
+    adi_pov_review_notes = fields.Text(string="Review notes", copy=False)
     adi_pov_action_snapshot = fields.Text(string="POV actions at approval", copy=False, readonly=True)
     adi_pov_live_summary = fields.Text(string="Outstanding POV actions", compute="_compute_adi_pov_live_summary")
 
@@ -371,7 +371,7 @@ class SaleOrder(models.Model):
         self.ensure_one()
         lead = self.adi_proposal_lead_id.sudo()
         if not lead.active or lead.share or not lead.partner_id.email:
-            self.message_post(body=_('Proposal approvals complete; Proposal Lead email unavailable.'), subtype_xmlid='mail.mt_note')
+            self.message_post(body=Markup('<p><strong style="color: #008c95;">%s</strong></p><p>%s</p>') % (_('Proposal approvals complete'), _('Proposal Lead email unavailable.')), subtype_xmlid='mail.mt_note')
             return
         self.env['adi.sale.workflow.wizard']._adi_send_internal(self, 'Proposal approvals complete',
             _('All proposal approvals are complete. The quotation is ready for release.'), lead, self.env['res.users'].browse())

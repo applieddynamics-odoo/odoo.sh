@@ -240,7 +240,7 @@ class SaleApproval(models.Model):
         authority = authority_labels[self.adi_approval_authority]
         if self.adi_gate == 'pov':
             wording = 'Verified and approved' if order.adi_pov_completed_by_id == self.adi_approved_by_id else 'Approved'
-            body = Markup('<p><strong>POV:</strong> %s by %s (%s): %s</p>') % (wording, self.adi_approved_by_name, authority, date)
+            body = Markup('<p><strong style="color: #008c95;">POV: %s by %s (%s): %s</strong></p>') % (wording, self.adi_approved_by_name, authority, date)
         else:
             body = Markup('<p><strong>Contract Review:</strong> %s - %s by %s (%s): %s</p>') % (self.adi_approval_type_id.adi_name, status_labels[self.adi_status], self.adi_approved_by_name, authority, date)
 
