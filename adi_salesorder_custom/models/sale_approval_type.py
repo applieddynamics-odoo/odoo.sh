@@ -98,13 +98,6 @@ class SaleApprovalType(models.Model):
                 active_test=False
             )
 
-            if record.adi_gate == 'executive':
-                if len(users) > 1:
-                    raise ValidationError(_(
-                        "Only one authorised user may be assigned "
-                        "to each executive role."
-                    ))
-
             if any(not user.active or user.share for user in users):
                 raise ValidationError(_(
                     "Authorised signatories must be active "

@@ -136,6 +136,24 @@ class SaleOrder(models.Model):
     adi_review_started_by_id = fields.Many2one("res.users", copy=False, readonly=True)
     adi_pov_started = fields.Datetime(copy=False, readonly=True)
     adi_workflow_allowed = fields.Boolean(compute='_compute_adi_workflow_allowed')
+    adi_can_reset_final = fields.Boolean(compute='_compute_adi_can_reset_final')
+
+    @api.depends_context('uid')
+    def _compute_adi_can_reset_final(self):
+        user = self.env.user
+        allowed = bool(user.active and not user.share and self.env['adi.sale.approval.type'].sudo().search_count([
+            ('adi_gate', '=', 'executive'), ('adi_code', 'in', ['ceo', 'coo']),
+            ('adi_authorised_user_ids', 'in', [user.id]),
+        ]))
+        for order in self:
+            order.adi_can_reset_final = allowed
+
+    def action_adi_refresh_pov(self):
+        self.ensure_one()
+        self.check_access_rights('read')
+        self.check_access_rule('read')
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
     adi_final_signed = fields.Boolean(compute='_compute_adi_final_signed')
 
     @api.depends('adi_pov_approval_ids.adi_status')

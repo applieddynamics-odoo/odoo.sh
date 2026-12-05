@@ -96,7 +96,10 @@ class SalePovCheckWizard(models.TransientModel):
         if not reason and not approval._adi_requires_executive():
             raise UserError(_('Enter the reason for discretionary executive approval.'))
         if approval._adi_requires_executive():
-            financial_reason = _('Financial authority threshold reached or no departmental limit configured.')
+            if not approval._adi_limit():
+                financial_reason = _('No departmental approval limit configured for %s.') % order.currency_id.name
+            else:
+                financial_reason = _('Contract value %s %s meets or exceeds the departmental approval limit of %s.') % (order.currency_id.name, format(order.amount_untaxed, ',.2f'), format(approval._adi_limit(), ',.2f'))
             reason = financial_reason + ('\n' + reason if reason else '')
         order._adi_escalate_pov(reason)
         users = self.env['adi.sale.approval.type'].sudo().search([('adi_code', 'in', ['ceo', 'coo'])]).mapped('adi_authorised_user_ids').filtered(lambda u: u.active and not u.share and u.partner_id.email)

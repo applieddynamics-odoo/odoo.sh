@@ -81,7 +81,7 @@
                        readonly="1"/>
 
                 <field name="adi_authorised_user_ids"
-                       string="Authorised User"
+                       string="Authorised Users"
                        widget="many2many_tags"
                        options="{
                            'no_create': True,

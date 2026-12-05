@@ -323,6 +323,11 @@ class SaleApproval(models.Model):
                 "This approval is already awaiting review."
             ))
 
+        if self.adi_gate == 'pov':
+            if not order.adi_can_reset_final:
+                raise AccessError(_('Only the CEO or COO may reset final approval.'))
+            return
+
         # The original signatory may reset their own approval.
         if self.adi_approved_by_id == user:
             return
@@ -374,12 +379,9 @@ class SaleApproval(models.Model):
         """Reset an approval whilst preserving its audit history."""
 
         self.ensure_one()
-        if pov_reset:
-            self.adi_sale_order_id._adi_check_pov_user()
-            if self.adi_gate != "pov":
-                raise AccessError(_("Only final approval can be reset through POV."))
-        else:
-            self._check_reset_authority()
+        if pov_reset and self.adi_gate != 'pov':
+            raise AccessError(_('Only final approval can be reset through POV.'))
+        self._check_reset_authority()
 
         reason = (reason or '').strip()
 
