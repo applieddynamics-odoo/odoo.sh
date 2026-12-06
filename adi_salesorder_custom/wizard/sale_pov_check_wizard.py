@@ -12,6 +12,8 @@ class SalePovCheckWizard(models.TransientModel):
     adi_pov_risk = fields.Boolean(string='Risk assessment is current')
     adi_pov_commercial = fields.Boolean(string='Commercial terms verified')
 
+    adi_customer_po_date = fields.Date(string='Customer PO Date')
+    adi_customer_po_received_date = fields.Date(string='Customer PO Received Date')
     adi_pov_review_notes = fields.Text(string="Review notes")
     adi_actions = fields.Text(related="adi_order_id.adi_pov_live_summary", readonly=True)
 
@@ -46,7 +48,7 @@ class SalePovCheckWizard(models.TransientModel):
         self.ensure_one()
         if self.adi_order_id.adi_pov_completed:
             return self.adi_order_id
-        self.adi_order_id._adi_save_pov_checks({name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes')})
+        self.adi_order_id._adi_save_pov_checks({name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes', 'adi_customer_po_date', 'adi_customer_po_received_date')})
         return self.adi_order_id
 
     def action_save(self):
@@ -101,7 +103,7 @@ class SalePovCheckWizard(models.TransientModel):
             else:
                 financial_reason = _('Contract value %s %s meets or exceeds the departmental approval limit of %s.') % (order.currency_id.name, format(order.amount_untaxed, ',.2f'), format(approval._adi_limit(), ',.2f'))
             reason = financial_reason + ('\n' + reason if reason else '')
-        order._adi_escalate_pov(reason)
+        order._adi_escalate_pov(reason, 'financial' if approval._adi_requires_executive() else 'discretionary')
         users = self.env['adi.sale.approval.type'].sudo().search([('adi_code', 'in', ['ceo', 'coo'])]).mapped('adi_authorised_user_ids').filtered(lambda u: u.active and not u.share and u.partner_id.email)
         if not users:
             raise UserError(_('Configure an executive with an email address first.'))

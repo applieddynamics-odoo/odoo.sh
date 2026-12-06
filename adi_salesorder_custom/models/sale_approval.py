@@ -106,6 +106,9 @@ class SaleApproval(models.Model):
         copy=False,
     )
 
+    adi_approved_at = fields.Datetime(readonly=True, copy=False)
+    adi_first_approved_at = fields.Datetime(readonly=True, copy=False)
+
     adi_approval_date = fields.Date(
         string='Date',
         readonly=True,
@@ -434,11 +437,13 @@ class SaleApproval(models.Model):
             'adi_approved_by_id': False,
             'adi_approved_by_name': False,
             'adi_approval_date': False,
+            'adi_approved_at': False,
             'adi_approval_authority': False,
             'adi_comments': False,
             'adi_signed_amount': 0, 'adi_signed_currency_id': False, 'adi_signed_limit': 0,
         })
 
+        self.adi_sale_order_id._adi_clear_approval_timestamp(self.adi_gate)
         self.adi_sale_order_id._adi_post_evidence(body)
 
         return True
@@ -532,6 +537,8 @@ class SaleApproval(models.Model):
                     'adi_approved_by_id': self.env.uid,
                     'adi_approved_by_name': self.env.user.name,
                     'adi_approval_date': approval_date,
+                    'adi_approved_at': fields.Datetime.now(),
+                    'adi_first_approved_at': record.adi_first_approved_at or fields.Datetime.now(),
                     'adi_approval_authority': authority,
                     'adi_first_approval_date': (
                         record.adi_first_approval_date
@@ -553,8 +560,10 @@ class SaleApproval(models.Model):
             if status_changed:
                 record._post_approval_note()
                 if record.adi_gate == 'pov':
+                    order._adi_record_approval_timestamp('pov')
                     self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('Final Commercial Approval complete'), _('Final Commercial Approval recorded. Review the order for confirmation.'), order.adi_proposal_lead_id, self.env['res.users'].browse(), chatter=False)
                 if record.adi_gate == 'proposal' and not was_ready and not order._adi_missing_gate():
+                    order._adi_record_approval_timestamp('proposal')
                     order._adi_notify_proposal_ready()
 
         return True

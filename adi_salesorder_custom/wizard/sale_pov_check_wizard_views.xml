@@ -12,6 +12,10 @@
         <group>
           <field name="adi_order_id" invisible="1" force_save="1"/>
         </group>
+        <group>
+          <field name="adi_customer_po_date" readonly="adi_verified"/>
+          <field name="adi_customer_po_received_date" readonly="adi_verified"/>
+        </group>
         <div class="d-flex align-items-center gap-2 mb-2">
           <field name="adi_pov_material" nolabel="1" readonly="adi_verified"/>
           <label for="adi_pov_material"/>

@@ -93,6 +93,8 @@ class SaleOrder(models.Model):
         # Ensure Proposal Lead is populated when creating a Sales Order.
         # Preserve an explicitly selected user but replace a blank value.
         for vals in vals_list:
+            if self._adi_reporting_evidence_fields().intersection(vals):
+                raise AccessError(_('Reporting evidence cannot be supplied directly.'))
             if not vals.get('adi_proposal_lead_id'):
                 vals['adi_proposal_lead_id'] = self.env.uid
 
@@ -131,6 +133,39 @@ class SaleOrder(models.Model):
     # Contract review workflow
     # -------------------------------------------------------------------------
 
+
+    adi_customer_po_date = fields.Date(string='Customer PO Date', copy=False)
+    adi_customer_po_received_date = fields.Date(string='Customer PO Received Date', copy=False)
+    adi_proposal_first_completed_at = fields.Datetime(copy=False, readonly=True)
+    adi_proposal_completed_at = fields.Datetime(copy=False, readonly=True)
+    adi_proposal_released_at = fields.Datetime(copy=False, readonly=True)
+    adi_pov_verified_at = fields.Datetime(copy=False, readonly=True)
+    adi_final_first_approved_at = fields.Datetime(copy=False, readonly=True)
+    adi_final_approved_at = fields.Datetime(copy=False, readonly=True)
+    adi_confirmed_at = fields.Datetime(copy=False, readonly=True)
+    adi_compliance_at_confirmation = fields.Selection([('compliant', 'Compliant')], copy=False, readonly=True)
+    adi_open_actions_at_confirmation = fields.Integer(copy=False, readonly=True)
+    adi_escalation_kind = fields.Selection([('financial', 'Financial'), ('discretionary', 'Discretionary')], copy=False, readonly=True)
+
+    @api.model
+    def _adi_reporting_evidence_fields(self):
+        return {'adi_proposal_first_completed_at', 'adi_proposal_completed_at', 'adi_proposal_released_at', 'adi_pov_verified_at', 'adi_final_first_approved_at', 'adi_final_approved_at', 'adi_confirmed_at', 'adi_compliance_at_confirmation', 'adi_open_actions_at_confirmation', 'adi_escalation_kind'}
+
+    def _adi_check_po_dates(self):
+        self.ensure_one()
+        if not self.adi_customer_po_date or not self.adi_customer_po_received_date:
+            raise UserError(_('Enter the Customer PO Date and Customer PO Received Date.'))
+        if self.adi_customer_po_date > self.adi_customer_po_received_date or self.adi_customer_po_received_date > fields.Date.context_today(self):
+            raise UserError(_('PO dates must be chronological and not in the future.'))
+
+    def _adi_record_approval_timestamp(self, gate):
+        self.ensure_one()
+        now = fields.Datetime.now()
+        current, first = ('adi_proposal_completed_at', 'adi_proposal_first_completed_at') if gate == 'proposal' else ('adi_final_approved_at', 'adi_final_first_approved_at')
+        super(SaleOrder, self).write({current: now, first: self[first] or now})
+
+    def _adi_clear_approval_timestamp(self, gate):
+        super(SaleOrder, self).write({'adi_proposal_completed_at' if gate == 'proposal' else 'adi_final_approved_at': False})
 
     adi_review_started = fields.Datetime(copy=False, readonly=True)
     adi_review_started_by_id = fields.Many2one("res.users", copy=False, readonly=True)
@@ -208,7 +243,7 @@ class SaleOrder(models.Model):
     adi_proposal_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
     adi_confirm_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
 
-    @api.depends('adi_review_started', 'adi_pov_completed', 'state', 'adi_proposal_approval_ids.adi_status',
+    @api.depends('adi_customer_po_date', 'adi_customer_po_received_date', 'adi_review_started', 'adi_pov_completed', 'state', 'adi_proposal_approval_ids.adi_status',
                  'adi_proposal_approval_ids.adi_approved_by_id',
                  'adi_proposal_approval_ids.adi_approved_by_name',
                  'adi_proposal_approval_ids.adi_approval_date',
@@ -249,6 +284,8 @@ class SaleOrder(models.Model):
             ):
                 missing.append(code.replace('_', ' ').title())
         if final:
+            if not order.adi_customer_po_date or not order.adi_customer_po_received_date:
+                missing.append(_('Customer PO dates'))
             for approval in order.adi_pov_approval_ids.filtered(lambda r: r.adi_status == 'approved'):
                 if approval.adi_approval_authority == 'departmental' and approval._adi_requires_executive():
                     missing.append(_('Executive financial approval required'))
@@ -283,6 +320,7 @@ class SaleOrder(models.Model):
             self._adi_check_gate()
         if event == 'confirm':
             self._adi_check_gate(final=True)
+            self._adi_check_po_dates()
 
     def _adi_open_workflow(self, event):
         self._adi_check_workflow(event)
@@ -338,7 +376,7 @@ class SaleOrder(models.Model):
             raise UserError(_('POV can only be initiated once on a sent quotation.'))
         if not self.adi_pov_started:
             super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
-        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes')})}
+        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes', 'adi_customer_po_date', 'adi_customer_po_received_date')})}
 
     def _adi_check_pov(self):
         self._adi_check_pov_user()
@@ -347,11 +385,12 @@ class SaleOrder(models.Model):
             raise UserError(_('Initiate Purchase Order Verification first.'))
         if not all(self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial')):
             raise UserError(_('Complete all four POV checks.'))
+        self._adi_check_po_dates()
 
     def _adi_record_pov(self):
         self._adi_check_pov()
         if not self.adi_pov_completed:
-            super(SaleOrder, self).write({'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self), 'adi_pov_action_snapshot': self._adi_pov_summary() or _('None')})
+            super(SaleOrder, self).write({'adi_pov_verified_at': fields.Datetime.now(), 'adi_pov_completed': True, 'adi_pov_completed_by_id': self.env.uid, 'adi_pov_completed_date': fields.Date.context_today(self), 'adi_pov_action_snapshot': self._adi_pov_summary() or _('None')})
 
     def _adi_snapshot_register(self):
         for entry in self.sudo().adi_pov_register_ids:
@@ -380,7 +419,7 @@ class SaleOrder(models.Model):
                 'view_mode': 'form', 'target': 'new',
                 'name': _('Add POV Action') if mode == 'action' else _('Reset POV'),
                 'context': dict(self.env.context, default_adi_order_id=self.id,
-                                default_adi_mode=mode, default_adi_user_id=self.env.uid)}
+                                default_adi_mode=mode, default_adi_user_id=False)}
 
     def _adi_reset_pov(self, reason):
         raise UserError(_('Completed original purchase order verification cannot be reset.'))
@@ -407,28 +446,42 @@ class SaleOrder(models.Model):
             raise UserError(_("POV checks are editable only during verification."))
         return super(SaleOrder, self).write(vals)
 
-    def _adi_escalate_pov(self, reason):
+    def _adi_escalate_pov(self, reason, kind):
         self._adi_check_pov()
         if self.adi_final_signed:
             raise UserError(_('POV is already approved.'))
         self._adi_record_pov()
-        super(SaleOrder, self).write({'adi_pov_escalation_reason': reason})
+        super(SaleOrder, self).write({'adi_pov_escalation_reason': reason, 'adi_escalation_kind': kind})
 
     def write(self, vals):
         protected = {'adi_pov_escalation_reason','adi_pov_action_snapshot','adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
+        protected.update(self._adi_reporting_evidence_fields())
         if protected.intersection(vals):
             raise AccessError(_('Workflow evidence cannot be edited directly.'))
         if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):
             raise AccessError(_('Use the POV verification wizard to change checks.'))
 
+        if {'adi_customer_po_date', 'adi_customer_po_received_date'}.intersection(vals):
+            for order in self:
+                if order.adi_confirmed_at or (order.adi_pov_completed and order.state != 'sale' and order.adi_pov_verified_at):
+                    if any(key in vals and fields.Date.to_date(vals[key]) != order[key] for key in ('adi_customer_po_date', 'adi_customer_po_received_date')):
+                        raise UserError(_('PO dates are locked after verification for new-process orders.'))
         # Guard direct state writes as well as standard action methods.
         if vals.get('state') in ('sent', 'sale'):
             for order in self:
                 if order.state != vals['state']:
                     order._adi_check_workflow('confirm' if vals['state'] == 'sale' else 'sent')
+        transitions = {order.id: len(order._adi_pov_actions()) for order in self if vals.get('state') == 'sale' and order.state != 'sale'}
+        releases = self.filtered(lambda o: vals.get('state') == 'sent' and o.state != 'sent')
         previous = {order.id: order.adi_proposal_lead_id for order in self} if 'adi_proposal_lead_id' in vals else {}
         result = super().write(vals)
+        now = fields.Datetime.now()
+        for order in releases:
+            if not order.adi_proposal_released_at:
+                super(SaleOrder, order).write({'adi_proposal_released_at': now})
         for order in self:
+            if order.id in transitions and not order.adi_confirmed_at:
+                super(SaleOrder, order).write({'adi_confirmed_at': now, 'adi_compliance_at_confirmation': 'compliant', 'adi_open_actions_at_confirmation': transitions[order.id]})
             if order.id in previous and previous[order.id] != order.adi_proposal_lead_id:
                 order._adi_post_evidence(Markup('<p><strong>Proposal Lead changed:</strong> %s → %s</p>') % (
                     previous[order.id].name or _('Not assigned'), order.adi_proposal_lead_id.name or _('Not assigned')))
