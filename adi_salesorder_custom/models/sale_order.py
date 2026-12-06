@@ -134,7 +134,6 @@ class SaleOrder(models.Model):
     # -------------------------------------------------------------------------
 
 
-    adi_customer_po_date = fields.Date(string='Customer PO Date', copy=False)
     adi_customer_po_received_date = fields.Date(string='Customer PO Received Date', copy=False)
     adi_proposal_first_completed_at = fields.Datetime(copy=False, readonly=True)
     adi_proposal_completed_at = fields.Datetime(copy=False, readonly=True)
@@ -153,10 +152,10 @@ class SaleOrder(models.Model):
 
     def _adi_check_po_dates(self):
         self.ensure_one()
-        if not self.adi_customer_po_date or not self.adi_customer_po_received_date:
-            raise UserError(_('Enter the Customer PO Date and Customer PO Received Date.'))
-        if self.adi_customer_po_date > self.adi_customer_po_received_date or self.adi_customer_po_received_date > fields.Date.context_today(self):
-            raise UserError(_('PO dates must be chronological and not in the future.'))
+        if not self.adi_customer_po_received_date:
+            raise UserError(_('Enter the Customer PO Received Date.'))
+        if self.adi_customer_po_received_date > fields.Date.context_today(self):
+            raise UserError(_('Customer PO Received Date cannot be in the future.'))
 
     def _adi_record_approval_timestamp(self, gate):
         self.ensure_one()
@@ -243,7 +242,7 @@ class SaleOrder(models.Model):
     adi_proposal_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
     adi_confirm_ready = fields.Boolean(compute='_compute_adi_workflow_ready', compute_sudo=True)
 
-    @api.depends('adi_customer_po_date', 'adi_customer_po_received_date', 'adi_review_started', 'adi_pov_completed', 'state', 'adi_proposal_approval_ids.adi_status',
+    @api.depends('adi_customer_po_received_date', 'adi_review_started', 'adi_pov_completed', 'state', 'adi_proposal_approval_ids.adi_status',
                  'adi_proposal_approval_ids.adi_approved_by_id',
                  'adi_proposal_approval_ids.adi_approved_by_name',
                  'adi_proposal_approval_ids.adi_approval_date',
@@ -284,8 +283,8 @@ class SaleOrder(models.Model):
             ):
                 missing.append(code.replace('_', ' ').title())
         if final:
-            if not order.adi_customer_po_date or not order.adi_customer_po_received_date:
-                missing.append(_('Customer PO dates'))
+            if not order.adi_customer_po_received_date:
+                missing.append(_('Customer PO Received Date'))
             for approval in order.adi_pov_approval_ids.filtered(lambda r: r.adi_status == 'approved'):
                 if approval.adi_approval_authority == 'departmental' and approval._adi_requires_executive():
                     missing.append(_('Executive financial approval required'))
@@ -376,7 +375,7 @@ class SaleOrder(models.Model):
             raise UserError(_('POV can only be initiated once on a sent quotation.'))
         if not self.adi_pov_started:
             super(SaleOrder, self).write({'adi_pov_started': fields.Datetime.now()})
-        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes', 'adi_customer_po_date', 'adi_customer_po_received_date')})}
+        return {'type': 'ir.actions.act_window', 'name': _('Purchase Order Verification'), 'res_model': 'adi.sale.pov.check.wizard', 'view_mode': 'form', 'target': 'new', 'context': dict(self.env.context, default_adi_order_id=self.id, **{'default_' + name: self[name] for name in ('adi_pov_material', 'adi_pov_capacity', 'adi_pov_risk', 'adi_pov_commercial', 'adi_pov_review_notes', 'adi_customer_po_received_date')})}
 
     def _adi_check_pov(self):
         self._adi_check_pov_user()
@@ -461,11 +460,11 @@ class SaleOrder(models.Model):
         if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):
             raise AccessError(_('Use the POV verification wizard to change checks.'))
 
-        if {'adi_customer_po_date', 'adi_customer_po_received_date'}.intersection(vals):
+        if {'adi_customer_po_received_date'}.intersection(vals):
             for order in self:
                 if order.adi_confirmed_at or (order.adi_pov_completed and order.state != 'sale' and order.adi_pov_verified_at):
-                    if any(key in vals and fields.Date.to_date(vals[key]) != order[key] for key in ('adi_customer_po_date', 'adi_customer_po_received_date')):
-                        raise UserError(_('PO dates are locked after verification for new-process orders.'))
+                    if any(key in vals and fields.Date.to_date(vals[key]) != order[key] for key in ('adi_customer_po_received_date',)):
+                        raise UserError(_('Customer PO Received Date is locked after verification for new-process orders.'))
         # Guard direct state writes as well as standard action methods.
         if vals.get('state') in ('sent', 'sale'):
             for order in self:

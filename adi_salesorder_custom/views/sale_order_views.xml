@@ -17,7 +17,6 @@
             <xpath expr="//field[@name='client_order_ref']" position="after">
                 <field name="adi_confirmed_at" invisible="1"/>
                 <field name="adi_pov_verified_at" invisible="1"/>
-                <field name="adi_customer_po_date" readonly="adi_confirmed_at or (adi_pov_verified_at and state != 'sale')"/>
                 <field name="adi_customer_po_received_date" readonly="adi_confirmed_at or (adi_pov_verified_at and state != 'sale')"/>
             </xpath>
             <xpath expr="//header/button[@id='send_by_email_primary']" position="attributes">
