@@ -1,1 +1,27 @@
-<odoo><record id="view_sale_pov_wizard_form" model="ir.ui.view"><field name="name">adi.sale.pov.wizard.form</field><field name="model">adi.sale.pov.wizard</field><field name="arch" type="xml"><form string="Purchase Order Verification"><group><field name="adi_order_id" force_save="1"/><field name="adi_mode" force_save="1"/><field name="adi_area" invisible="adi_mode == 'reset'"/><field name="adi_summary" invisible="adi_mode == 'reset'" required="adi_mode == 'action'"/><field name="adi_user_id" invisible="adi_mode == 'reset'" required="adi_mode == 'action'"/><field name="adi_due_date" invisible="adi_mode == 'reset'" required="adi_mode == 'action'"/><field name="adi_reason" required="1"/></group><footer><button name="action_execute" type="object" string="Confirm" class="btn-primary"/><button string="Cancel" special="cancel"/></footer></form></field></record></odoo>
+<odoo>
+    <record id="view_sale_pov_wizard_form" model="ir.ui.view">
+        <field name="name">adi.sale.pov.wizard.form</field>
+        <field name="model">adi.sale.pov.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Purchase Order Verification">
+                <field name="adi_order_id" invisible="1" force_save="1"/>
+                <field name="adi_mode" invisible="1" force_save="1"/>
+                <group invisible="adi_mode != 'action'">
+                    <field name="adi_area" required="adi_mode == 'action'" class="adi_pov_area_select"/>
+                    <field name="adi_user_id" required="adi_mode == 'action'" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="adi_due_date" required="adi_mode == 'action'"/>
+                </group>
+                <div class="adi_pov_wizard_layout">
+                    <label for="adi_reason" string="Action details" invisible="adi_mode != 'action'"/>
+                    <label for="adi_reason" string="Reset reason" invisible="adi_mode != 'reset'"/>
+                    <div class="adi_pov_text_entry"><field name="adi_reason" nolabel="1" required="1"/></div>
+                </div>
+                <footer>
+                    <button name="action_execute" type="object" string="Schedule Activity" class="btn-primary" invisible="adi_mode != 'action'"/>
+                    <button name="action_execute" type="object" string="Confirm" class="btn-primary" invisible="adi_mode != 'reset'"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -55,13 +55,12 @@ class SaleWorkflowWizard(models.TransientModel):
         def users(codes):
             return types.filtered(lambda t: t.adi_code in codes).mapped('adi_authorised_user_ids')
         to = self.env['res.users'].sudo().browse()
-        cc = users(['ceo', 'coo', 'finance'])
+        cc = to
         if event == 'revalidate':
             cc = to
         if event == 'request':
             to = users(order.adi_proposal_approval_ids.filtered(lambda l: l.adi_status == 'to_review').mapped('adi_approval_type_id.adi_code'))
-            if order.adi_review_started:
-                cc = self.env['res.users'].sudo().browse()
+            cc = users(['coo'])
         elif event == 'sent':
             to = order.adi_proposal_lead_id.sudo()
         elif event == 'confirm':
@@ -97,6 +96,10 @@ class SaleWorkflowWizard(models.TransientModel):
                     raise UserError(_('Invalid or no longer eligible approval recipient for %s.') % code)
                 to |= selected
         cc = self.adi_cc_ids.sudo() - to
+        if event == 'request':
+            coo = self.env['adi.sale.approval.type'].sudo().search([('adi_code', '=', 'coo')]).mapped('adi_authorised_user_ids').filtered(lambda u: u.active and not u.share and u.id != self.env.uid)
+            if not coo <= (to | cc):
+                raise UserError(_('Include the configured COO recipients in the approval notification.'))
         if event == 'confirm':
             finance = self.env['adi.sale.approval.type'].sudo().search([('adi_code', '=', 'finance')]).adi_authorised_user_ids
             if not finance or not finance <= to:

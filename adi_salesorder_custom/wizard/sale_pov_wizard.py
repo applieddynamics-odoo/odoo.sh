@@ -8,10 +8,10 @@ class SalePovWizard(models.TransientModel):
 
     adi_order_id = fields.Many2one('sale.order', required=True, readonly=True)
     adi_mode = fields.Selection([('action','Add Action'),('reset','Reset POV')], required=True, readonly=True)
-    adi_area = fields.Selection([('material','Material'),('capacity','Capacity'),('risk','Risk'),('commercial','Commercial'),('general','General')], default='general')
-    adi_summary = fields.Char(string='Action summary')
+    adi_area = fields.Selection([('material','Material'),('capacity','Capacity'),('risk','Risk'),('commercial','Commercial'),('general','General')], default='general', string='Action area')
+    adi_summary = fields.Char(string='Action summary')  # Legacy transient field; no longer used.
     adi_user_id = fields.Many2one('res.users', string='Assigned to', domain=[('active','=',True),('share','=',False)])
-    adi_due_date = fields.Date(default=fields.Date.context_today)
+    adi_due_date = fields.Date(string='Due date', default=fields.Date.context_today)
     adi_reason = fields.Text(string='Details / reason', required=True)
 
     def action_execute(self):
@@ -27,11 +27,12 @@ class SalePovWizard(models.TransientModel):
             order._adi_reset_pov(reason)
         else:
             user = self.adi_user_id
-            if not user or not user.active or user.share or not self.adi_due_date or not (self.adi_summary or '').strip():
+            area = dict(self._fields['adi_area']._description_selection(self.env)).get(self.adi_area)
+            if not user or not user.active or user.share or not self.adi_due_date or not area:
                 raise UserError(_('Enter an action, internal assignee and due date.'))
             order.with_user(user).check_access_rights('read')
             order.with_user(user).check_access_rule('read')
-            activity = order.activity_schedule('adi_salesorder_custom.activity_type_pov', user_id=user.id, date_deadline=self.adi_due_date, summary=self.adi_summary, note=Markup('<p>%s: %s</p>') % (dict(self._fields['adi_area'].selection).get(self.adi_area,''), reason))
-            self.env['adi.sale.pov.action'].sudo().search([('adi_activity_id','=',activity.id)]).write({'adi_area':dict(self._fields['adi_area'].selection).get(self.adi_area)})
-            self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('POV action required'), _('%s. Due: %s. Details: %s') % (self.adi_summary, self.adi_due_date.strftime('%d %b %Y'), reason), user, self.env['res.users'].browse())
+            activity = order.activity_schedule('adi_salesorder_custom.activity_type_pov', user_id=user.id, date_deadline=self.adi_due_date, summary=area, note=Markup('<p>%s</p>') % reason)
+            self.env['adi.sale.pov.action'].sudo().search([('adi_activity_id','=',activity.id)]).write({'adi_area':area})
+            self.env['adi.sale.workflow.wizard']._adi_send_internal(order, _('POV action required'), _('%s. Due: %s. Details: %s') % (area, self.adi_due_date.strftime('%d %b %Y'), reason), user, self.env['res.users'].browse())
         return {'type':'ir.actions.act_window_close'}

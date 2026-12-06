@@ -81,7 +81,9 @@
 .adi_pov_report {
     .adi_pov_verification_line { margin-top: .75rem; margin-bottom: 0; align-items: baseline !important; }
     .adi_pov_verification_line .o_field_widget { margin: 0; align-self: baseline; }
-    .adi_pov_actions_title { color: #008c95; font-weight: 700; margin-bottom: .75rem; }
-    .adi_pov_actions_title .o_field_widget { color: inherit; font-weight: inherit; margin: 0; }
+    .adi_pov_actions_title { align-items: baseline !important; }
+    .adi_pov_actions_title .adi_pov_action_result { color: #008c95; font-weight: 700; margin: 0; }
     .adi_pov_register_table th, .adi_pov_register_table td { padding: .65rem .8rem; }
 }
+
+.adi_pov_area_select select { border: 1px solid #d8dadd; border-radius: 4px; padding: .35rem .5rem; }
