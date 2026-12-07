@@ -6,3 +6,5 @@ from . import mail_message
 from . import mail_activity
 
 from . import pov_action
+
+from . import contract_reporting

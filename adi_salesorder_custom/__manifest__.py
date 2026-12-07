@@ -1,6 +1,6 @@
 {
     'name': 'ADI Sales Order Customisations',
-    'version': '17.0.1.23.1',
+    'version': '17.0.1.24.0',
     'summary': 'ADI Sales and Contract Review process enhancements',
     'author': 'Applied Dynamics International',
     'category': 'Sales/Sales',
@@ -27,6 +27,7 @@
         'wizard/sale_final_approval_wizard_views.xml',
         'wizard/sale_pov_check_wizard_views.xml',
         'views/sale_order_views.xml',
+        'views/contract_reporting_views.xml',
     ],
 
     'assets': {

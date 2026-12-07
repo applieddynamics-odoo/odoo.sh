@@ -12,7 +12,7 @@ class SalePovCheckWizard(models.TransientModel):
     adi_pov_risk = fields.Boolean(string='Risk assessment is current')
     adi_pov_commercial = fields.Boolean(string='Commercial terms verified')
 
-    adi_customer_po_received_date = fields.Date(string='Customer PO Received Date')
+    adi_customer_po_received_date = fields.Date(string='PO Received Date')
     adi_pov_review_notes = fields.Text(string="Review notes")
     adi_actions = fields.Text(related="adi_order_id.adi_pov_live_summary", readonly=True)
 

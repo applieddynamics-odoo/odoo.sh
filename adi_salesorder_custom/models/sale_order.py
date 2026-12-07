@@ -134,7 +134,7 @@ class SaleOrder(models.Model):
     # -------------------------------------------------------------------------
 
 
-    adi_customer_po_received_date = fields.Date(string='Customer PO Received Date', copy=False)
+    adi_customer_po_received_date = fields.Date(string='PO Received Date', copy=False)
     adi_proposal_first_completed_at = fields.Datetime(copy=False, readonly=True)
     adi_proposal_completed_at = fields.Datetime(copy=False, readonly=True)
     adi_proposal_released_at = fields.Datetime(copy=False, readonly=True)
@@ -153,9 +153,9 @@ class SaleOrder(models.Model):
     def _adi_check_po_dates(self):
         self.ensure_one()
         if not self.adi_customer_po_received_date:
-            raise UserError(_('Enter the Customer PO Received Date.'))
+            raise UserError(_('Enter the PO Received Date.'))
         if self.adi_customer_po_received_date > fields.Date.context_today(self):
-            raise UserError(_('Customer PO Received Date cannot be in the future.'))
+            raise UserError(_('PO Received Date cannot be in the future.'))
 
     def _adi_record_approval_timestamp(self, gate):
         self.ensure_one()
@@ -284,7 +284,7 @@ class SaleOrder(models.Model):
                 missing.append(code.replace('_', ' ').title())
         if final:
             if not order.adi_customer_po_received_date:
-                missing.append(_('Customer PO Received Date'))
+                missing.append(_('PO Received Date'))
             for approval in order.adi_pov_approval_ids.filtered(lambda r: r.adi_status == 'approved'):
                 if approval.adi_approval_authority == 'departmental' and approval._adi_requires_executive():
                     missing.append(_('Executive financial approval required'))
@@ -464,7 +464,7 @@ class SaleOrder(models.Model):
             for order in self:
                 if order.adi_confirmed_at or (order.adi_pov_completed and order.state != 'sale' and order.adi_pov_verified_at):
                     if any(key in vals and fields.Date.to_date(vals[key]) != order[key] for key in ('adi_customer_po_received_date',)):
-                        raise UserError(_('Customer PO Received Date is locked after verification for new-process orders.'))
+                        raise UserError(_('PO Received Date is locked after verification for new-process orders.'))
         # Guard direct state writes as well as standard action methods.
         if vals.get('state') in ('sent', 'sale'):
             for order in self:
