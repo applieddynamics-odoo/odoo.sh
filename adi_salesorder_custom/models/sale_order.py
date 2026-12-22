@@ -144,10 +144,26 @@ class SaleOrder(models.Model):
     ], readonly=True, copy=False)
     adi_historical_review_summary = fields.Text(
         string='Reviewed historical evidence', readonly=True, copy=False)
+    adi_lifecycle_inactive = fields.Boolean(compute='_compute_adi_lifecycle_inactive')
+    adi_show_historical = fields.Boolean(compute='_compute_adi_lifecycle_inactive')
+
+    @api.depends('state', 'x_studio_lifecycle', 'adi_historical_review_classification', 'adi_review_started')
+    def _compute_adi_lifecycle_inactive(self):
+        for order in self:
+            order.adi_lifecycle_inactive = order._adi_lifecycle_blocks_workflow()
+            order.adi_show_historical = bool(order.adi_historical_review_classification and (
+                not order.adi_review_started and (order.adi_lifecycle_inactive or order.state == 'sale')))
+
+    def _adi_lifecycle_blocks_workflow(self):
+        self.ensure_one()
+        return self.state in ('draft', 'sent') and (
+            self.x_studio_lifecycle in ('Lost', 'Closed', 'Warranty') or
+            (self.adi_historical_review_classification == 'active' and self.x_studio_lifecycle != 'In progress'))
+
     adi_can_adopt_historical = fields.Boolean(compute='_compute_adi_can_adopt_historical')
 
     @api.depends('adi_historical_review_classification', 'adi_review_started',
-                 'state', 'adi_proposal_lead_id', 'adi_proposal_approval_ids.adi_status',
+                 'state', 'x_studio_lifecycle', 'adi_proposal_lead_id', 'adi_proposal_approval_ids.adi_status',
                  'adi_proposal_approval_ids.adi_approved_by_name',
                  'adi_proposal_approval_ids.adi_approved_by_id',
                  'adi_proposal_approval_ids.adi_approval_date',
@@ -244,13 +260,13 @@ class SaleOrder(models.Model):
     def _adi_has_workflow_authority(self):
         self.ensure_one()
         user = self.env.user
-        return bool(user.active and not user.share and user.has_group('sales_team.group_sale_salesman') and (
+        return bool(not self._adi_lifecycle_blocks_workflow() and user.active and not user.share and user.has_group('sales_team.group_sale_salesman') and (
             self.adi_proposal_lead_id == user or self.env['adi.sale.approval.type'].sudo().search_count([
                 ('adi_code', 'in', ['systems', 'software', 'commercial', 'final_commercial', 'ceo', 'coo']),
                 ('adi_authorised_user_ids', 'in', [user.id])
             ])))
 
-    @api.depends('adi_proposal_lead_id')
+    @api.depends('adi_proposal_lead_id', 'state', 'x_studio_lifecycle', 'adi_historical_review_classification')
     @api.depends_context('uid')
     def _compute_adi_workflow_allowed(self):
         for order in self:
@@ -353,6 +369,8 @@ class SaleOrder(models.Model):
             raise AccessError(_('Sales access is required.'))
         if self.state not in ('draft', 'sent'):
             raise UserError(_('This action requires an open quotation.'))
+        if self._adi_lifecycle_blocks_workflow():
+            raise UserError(_('Return the quotation to In progress before processing approvals.'))
         if not self._adi_has_workflow_authority():
             raise AccessError(_('Workflow progression requires the Proposal Lead or an authorised reviewer.'))
         if event == 'revalidate':
@@ -520,7 +538,12 @@ class SaleOrder(models.Model):
         transitions = {order.id: len(order._adi_pov_actions()) for order in self if vals.get('state') == 'sale' and order.state != 'sale'}
         releases = self.filtered(lambda o: vals.get('state') == 'sent' and o.state != 'sent')
         previous = {order.id: order.adi_proposal_lead_id for order in self} if 'adi_proposal_lead_id' in vals else {}
+        reopening = self.filtered(lambda o: o._adi_lifecycle_blocks_workflow() and
+            o.adi_historical_review_classification == 'active' and not o.adi_review_started) if vals.get('x_studio_lifecycle') == 'In progress' else self.browse()
         result = super().write(vals)
+        for order in reopening:
+            # Archived decisions are not automatically valid on reopening.
+            (order.adi_proposal_approval_ids | order.adi_pov_approval_ids)._adi_reopen_historical()
         now = fields.Datetime.now()
         for order in releases:
             if not order.adi_proposal_released_at:

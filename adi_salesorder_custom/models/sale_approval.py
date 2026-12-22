@@ -315,7 +315,7 @@ class SaleApproval(models.Model):
                 "Only active internal users may reset approvals."
             ))
 
-        if self.adi_sale_order_id.state not in ('draft', 'sent'):
+        if self.adi_sale_order_id.state not in ('draft', 'sent') or order._adi_lifecycle_blocks_workflow():
             raise UserError(_("Approvals are locked outside open quotations."))
 
         if self.adi_gate == 'proposal' and order.adi_final_signed:
@@ -452,6 +452,20 @@ class SaleApproval(models.Model):
     # ORM overrides
     # -------------------------------------------------------------------------
 
+    def _adi_reopen_historical(self):
+        # Private helper called only after reopening a migrated inactive quotation.
+        for line in self:
+            order = line.adi_sale_order_id
+            if (order.adi_historical_review_classification != 'active' or
+                    order.state not in ('draft', 'sent') or order.x_studio_lifecycle != 'In progress' or
+                    order.adi_review_started or line.adi_approved_at):
+                raise UserError(_('Cannot reset historical evidence on this quotation.'))
+        return super(SaleApproval, self.sudo()).write({
+            'adi_status': 'to_review', 'adi_approved_by_id': False,
+            'adi_approved_by_name': False, 'adi_approval_date': False,
+            'adi_approval_authority': False, 'adi_comments': False,
+        })
+
     def write(self, vals):
         """
         Permit approval decisions and comments whilst protecting
@@ -484,7 +498,7 @@ class SaleApproval(models.Model):
             order.check_access_rights('write')
             order.check_access_rule('write')
 
-            if order.state not in ('draft', 'sent'):
+            if order.state not in ('draft', 'sent') or order._adi_lifecycle_blocks_workflow():
                 raise UserError(_("Approvals are locked outside open quotations."))
 
             if record.adi_gate == 'proposal' and order.adi_final_signed and vals:
