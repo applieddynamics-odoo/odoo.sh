@@ -452,20 +452,6 @@ class SaleApproval(models.Model):
     # ORM overrides
     # -------------------------------------------------------------------------
 
-    def _adi_reopen_historical(self):
-        # Private helper called only after reopening a migrated inactive quotation.
-        for line in self:
-            order = line.adi_sale_order_id
-            if (order.adi_historical_review_classification != 'active' or
-                    order.state not in ('draft', 'sent') or order.x_studio_lifecycle != 'In progress' or
-                    order.adi_review_started or line.adi_approved_at):
-                raise UserError(_('Cannot reset historical evidence on this quotation.'))
-        return super(SaleApproval, self.sudo()).write({
-            'adi_status': 'to_review', 'adi_approved_by_id': False,
-            'adi_approved_by_name': False, 'adi_approval_date': False,
-            'adi_approval_authority': False, 'adi_comments': False,
-        })
-
     def write(self, vals):
         """
         Permit approval decisions and comments whilst protecting

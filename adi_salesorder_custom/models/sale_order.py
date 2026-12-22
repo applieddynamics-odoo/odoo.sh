@@ -156,45 +156,10 @@ class SaleOrder(models.Model):
 
     def _adi_lifecycle_blocks_workflow(self):
         self.ensure_one()
-        return self.state in ('draft', 'sent') and (
-            self.x_studio_lifecycle in ('Lost', 'Closed', 'Warranty') or
-            (self.adi_historical_review_classification == 'active' and self.x_studio_lifecycle != 'In progress'))
-
-    adi_can_adopt_historical = fields.Boolean(compute='_compute_adi_can_adopt_historical')
-
-    @api.depends('adi_historical_review_classification', 'adi_review_started',
-                 'state', 'x_studio_lifecycle', 'adi_proposal_lead_id', 'adi_proposal_approval_ids.adi_status',
-                 'adi_proposal_approval_ids.adi_approved_by_name',
-                 'adi_proposal_approval_ids.adi_approved_by_id',
-                 'adi_proposal_approval_ids.adi_approval_date',
-                 'adi_proposal_approval_ids.adi_approval_authority')
-    @api.depends_context('uid')
-    def _compute_adi_can_adopt_historical(self):
-        for order in self:
-            order.adi_can_adopt_historical = bool(
-                order.adi_historical_review_classification == 'active'
-                and order.state in ('draft', 'sent')
-                and order.adi_proposal_lead_id
-                and not order.adi_review_started
-                and order._adi_has_workflow_authority()
-                and len(order.adi_proposal_approval_ids) == 3
-                and all(line.adi_approval_authority == 'legacy'
-                        for line in order.adi_proposal_approval_ids)
-                and order._adi_missing_gate() == [_("Send for Approval has not been completed")]
-            )
-
-    def action_adi_adopt_historical(self):
-        self.ensure_one()
-        self._adi_check_workflow('request')
-        if not self.adi_can_adopt_historical:
-            raise UserError(_('Only a migrated quotation with complete historical proposal approvals may be adopted.'))
-        # This is a real, current acceptance of legacy evidence, not a backdated request.
-        self._adi_start_review()
-        self._adi_post_evidence(Markup(
-            '<p><strong>Historical proposal approvals adopted</strong></p>'
-            '<p>The authorised user reviewed and accepted the migrated proposal approvals. '
-            'The current contract review process will apply to further progression.</p>'))
-        return True
+        # Restrict the cutover exception to migrated quotations only.
+        return bool(self.adi_historical_review_classification and
+                    self.state in ('draft', 'sent') and
+                    self.x_studio_lifecycle != 'In progress')
 
     adi_customer_po_received_date = fields.Date(string='PO Received Date', copy=False)
     adi_proposal_first_completed_at = fields.Datetime(copy=False, readonly=True)
@@ -538,12 +503,7 @@ class SaleOrder(models.Model):
         transitions = {order.id: len(order._adi_pov_actions()) for order in self if vals.get('state') == 'sale' and order.state != 'sale'}
         releases = self.filtered(lambda o: vals.get('state') == 'sent' and o.state != 'sent')
         previous = {order.id: order.adi_proposal_lead_id for order in self} if 'adi_proposal_lead_id' in vals else {}
-        reopening = self.filtered(lambda o: o._adi_lifecycle_blocks_workflow() and
-            o.adi_historical_review_classification == 'active' and not o.adi_review_started) if vals.get('x_studio_lifecycle') == 'In progress' else self.browse()
         result = super().write(vals)
-        for order in reopening:
-            # Archived decisions are not automatically valid on reopening.
-            (order.adi_proposal_approval_ids | order.adi_pov_approval_ids)._adi_reopen_historical()
         now = fields.Datetime.now()
         for order in releases:
             if not order.adi_proposal_released_at:
