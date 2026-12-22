@@ -1,0 +1,22 @@
+<odoo>
+    <record id="view_sale_final_approval_wizard_form" model="ir.ui.view">
+        <field name="name">adi.sale.final.approval.wizard.form</field>
+        <field name="model">adi.sale.final.approval.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Final Commercial Approval">
+                <group>
+                    <field name="adi_approval_id" invisible="1"/>
+                    <field name="adi_financial_summary" string="Financial authority"/>
+                    <field name="adi_comments"/>
+                    <field name="adi_actions" string="Outstanding POV actions" readonly="1" invisible="not adi_actions"/><div invisible="adi_actions">Outstanding POV actions: None</div>
+                    <field name="adi_ack" invisible="not adi_actions"/>
+                </group>
+                <div class="adi_process_guidance"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Outstanding delivery actions do not prevent contract acceptance.</span></div>
+                <footer>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary" invisible="adi_actions and not adi_ack"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

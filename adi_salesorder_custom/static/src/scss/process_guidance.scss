@@ -1,0 +1,89 @@
+/* =========================================================
+   ADI standard process guidance panel.
+
+   Replicates the existing Helpdesk guidance styling.
+   Intended for consolidation into adi_common in Odoo v19.
+   ========================================================= */
+
+.adi_process_guidance {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+
+    margin-top: 0.35rem;
+    margin-bottom: 0.25rem;
+    padding: 0.45rem 0.75rem;
+
+    border-left: 3px solid #008c95;
+    background: #f8f9fa;
+
+    color: #5f6368;
+    font-size: 0.875rem;
+    font-style: italic;
+    line-height: 1.35;
+}
+
+.adi_process_guidance_icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    color: #008c95;
+    font-size: 1rem;
+}
+.adi_approval_table table { table-layout: fixed !important; width: 100%; }
+.adi_approval_table th[data-name="adi_discipline_display"] { width: 18% !important; }
+.adi_approval_table th[data-name="adi_status"] { width: 17% !important; }
+.adi_approval_table th[data-name="adi_approved_by_name"] { width: 15% !important; }
+.adi_approval_table th[data-name="adi_approval_date"] { width: 15% !important; }
+.adi_approval_table th[data-name="adi_comments"] { width: 20% !important; }
+
+/* POV evidence report: scoped to the Approvals tab only. */
+.adi_pov_report {
+    .adi_pov_evidence_block {
+        border: 1px solid #d8dadd;
+        border-radius: 4px;
+        padding: 0.65rem 0.8rem;
+        margin-top: 0.55rem;
+    }
+    .adi_pov_block_title { font-weight: 600; margin-bottom: 0.35rem; }
+    .adi_pov_verification_line { margin-bottom: 0.65rem; }
+    .adi_pov_checks { margin-bottom: 0.35rem; }
+    .adi_pov_register_table, .adi_pov_signature_table {
+        tbody > tr:not(.o_data_row) { display: none; }
+        table { margin-bottom: 0; }
+    }
+    .adi_pov_signature_table th[data-name="adi_status"] { width: 14%; }
+    .adi_pov_signature_table th[data-name="adi_approved_by_name"] { width: 18%; }
+    .adi_pov_signature_table th[data-name="adi_approval_date"] { width: 14%; }
+}
+
+/* Scoped wizard layout; no shared mail or Helpdesk styling. */
+.adi_pov_wizard_layout {
+    .adi_pov_summary_row {
+        display: grid;
+        grid-template-columns: minmax(max-content, 15rem) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+        margin: .6rem 0;
+    }
+    .adi_pov_text_entry {
+        border: 1px solid #d8dadd;
+        border-radius: 4px;
+        padding: .4rem .6rem;
+        min-height: 4rem;
+        .o_field_widget { width: 100%; }
+        textarea { min-height: 3rem; }
+    }
+    @media (max-width: 576px) {
+        .adi_pov_summary_row { grid-template-columns: 1fr; gap: .25rem; }
+    }
+}
+
+.adi_pov_report {
+    .adi_pov_verification_line { margin-top: .75rem; margin-bottom: 0; align-items: baseline !important; }
+    .adi_pov_verification_line .o_field_widget { margin: 0; align-self: baseline; }
+    .adi_pov_actions_title { align-items: baseline !important; }
+    .adi_pov_actions_title .adi_pov_action_result { color: #008c95; font-weight: 700; margin: 0; }
+    .adi_pov_register_table th, .adi_pov_register_table td { padding: .65rem .8rem; }
+}
+
+.adi_pov_area_select select { border: 1px solid #d8dadd; border-radius: 4px; padding: .35rem .5rem; }
