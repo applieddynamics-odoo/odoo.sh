@@ -36,9 +36,10 @@
                 <attribute name="invisible">True</attribute>
             </xpath>
             <xpath expr="//header/button[@id='send_by_email_primary']" position="after">
-                <field name="adi_proposal_ready" invisible="1"/><field name="adi_review_started" invisible="1"/>
+                <field name="adi_can_adopt_historical" invisible="1"/><field name="adi_proposal_ready" invisible="1"/><field name="adi_review_started" invisible="1"/>
                 <field name="adi_confirm_ready" invisible="1"/><field name="adi_workflow_allowed" invisible="1"/><field name="adi_pov_started" invisible="1"/><field name="adi_final_signed" invisible="1"/>
-                <button name="action_adi_request_approval" type="object" string="Send for Approval" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="not id or not name or name in ('New', '/') or state not in ('draft', 'sent') or not adi_workflow_allowed or adi_proposal_ready or adi_review_started"/>
+                <button name="action_adi_request_approval" type="object" string="Send for Approval" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="not id or not name or name in ('New', '/') or state not in ('draft', 'sent') or not adi_workflow_allowed or adi_proposal_ready or adi_review_started or adi_can_adopt_historical"/>
+                <button name="action_adi_adopt_historical" type="object" string="Adopt Historical Approvals" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="not adi_can_adopt_historical" confirm="Have you reviewed the migrated proposal approvals and confirmed they remain applicable?"/>
                 <button name="action_adi_request_outstanding" type="object" string="Request Outstanding Approvals" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_review_started or adi_proposal_ready"/>
                 <button name="action_adi_start_pov" type="object" string="POV" class="btn-primary" groups="sales_team.group_sale_salesman" invisible="state != 'sent' or not adi_workflow_allowed or not adi_proposal_ready or adi_final_signed"/>
                 <button name="action_adi_revalidate" type="object" string="Request Revalidation" class="btn-secondary" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not adi_workflow_allowed or not adi_proposal_ready"/>
@@ -57,10 +58,37 @@
 
                 <page string="Approvals" name="adi_approvals" groups="sales_team.group_sale_salesman">
 
+                    <field name="adi_historical_review_classification" invisible="1"/>
+                    <div class="adi_process_guidance" invisible="not adi_historical_review_classification">
+                        <i class="fa fa-info-circle adi_process_guidance_icon"/>
+                        <strong><field name="adi_historical_review_classification" readonly="1" nolabel="1"/></strong>
+                        <span>Historical evidence is distinct from the current contract review workflow.</span>
+                    </div>
+                    <div invisible="adi_review_started or adi_historical_review_classification not in ('legacy', 'transitional')">
+                        <separator string="Historical Approval to Send" invisible="not adi_proposal_approval_ids"/>
+                        <field name="adi_proposal_approval_ids" readonly="1" nolabel="1" invisible="not adi_proposal_approval_ids">
+                            <tree create="0" delete="0">
+                                <field name="adi_discipline_display"/>
+                                <field name="adi_status"/>
+                                <field name="adi_approved_by_name"/>
+                                <field name="adi_approval_date"/>
+                                <field name="adi_comments"/>
+                            </tree>
+                        </field>
+                        <separator string="Historical Final Commercial Approval" invisible="not adi_pov_approval_ids"/>
+                        <field name="adi_pov_approval_ids" readonly="1" nolabel="1" invisible="not adi_pov_approval_ids">
+                            <tree create="0" delete="0">
+                                <field name="adi_status"/>
+                                <field name="adi_approved_by_name"/>
+                                <field name="adi_approval_date"/>
+                                <field name="adi_comments"/>
+                            </tree>
+                        </field>
+                    </div>
                     <div class="adi_process_guidance" invisible="adi_review_started or state not in ('draft', 'sent')"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Send for Approval is required before approvals can be recorded.</span></div>
                     <!-- Proposal approvals -->
 
-                    <separator string="Approval to Send" invisible="not adi_review_started"/>
+                    <separator string="Approval to Send" invisible="not adi_review_started and (adi_historical_review_classification != 'active' or state not in ('draft', 'sent'))"/>
 
                     <div class="adi_process_guidance" invisible="not adi_review_started">
 
@@ -75,7 +103,7 @@
 
                     </div>
 
-                    <field name="adi_proposal_approval_ids" nolabel="1" invisible="not adi_review_started">
+                    <field name="adi_proposal_approval_ids" nolabel="1" invisible="not adi_review_started and (adi_historical_review_classification != 'active' or state not in ('draft', 'sent'))">
 
                         <tree class="adi_approval_table" create="0" delete="0" editable="bottom">
 
@@ -94,7 +122,7 @@
 
                             <field name="adi_approval_authority" readonly="1" optional="hide"/>
 
-                            <field name="adi_comments" readonly="parent.adi_final_signed or parent.state not in ('draft', 'sent')"/>
+                            <field name="adi_comments" readonly="not parent.adi_review_started or parent.adi_final_signed or parent.state not in ('draft', 'sent')"/>
 
                             <field name="adi_allow_not_applicable" column_invisible="True"/>
 
@@ -183,6 +211,10 @@
                     </div>
                 </div>
                     <!-- Final Commercial Approval -->
+                    <group string="Historical Migration Evidence" invisible="not adi_historical_review_classification">
+                        <field name="adi_historical_review_summary" readonly="1" nolabel="1" colspan="2"/>
+                    </group>
+
 
                     </page>
 

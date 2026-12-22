@@ -93,7 +93,7 @@ class SaleOrder(models.Model):
         # Ensure Proposal Lead is populated when creating a Sales Order.
         # Preserve an explicitly selected user but replace a blank value.
         for vals in vals_list:
-            if self._adi_reporting_evidence_fields().intersection(vals):
+            if (self._adi_reporting_evidence_fields() | {'adi_historical_review_classification', 'adi_historical_review_summary'}).intersection(vals):
                 raise AccessError(_('Reporting evidence cannot be supplied directly.'))
             if not vals.get('adi_proposal_lead_id'):
                 vals['adi_proposal_lead_id'] = self.env.uid
@@ -133,6 +133,52 @@ class SaleOrder(models.Model):
     # Contract review workflow
     # -------------------------------------------------------------------------
 
+
+    # Historical cutover evidence; deliberately independent of current workflow dates.
+    adi_historical_review_classification = fields.Selection([
+        ('external', 'Approved outside Odoo'),
+        ('transitional', 'Transitional historical approval'),
+        ('legacy', 'Historical Odoo approval'),
+        ('active', 'Quotation migrated from legacy process'),
+        ('cancelled', 'Cancelled - excluded'),
+    ], readonly=True, copy=False)
+    adi_historical_review_summary = fields.Text(
+        string='Reviewed historical evidence', readonly=True, copy=False)
+    adi_can_adopt_historical = fields.Boolean(compute='_compute_adi_can_adopt_historical')
+
+    @api.depends('adi_historical_review_classification', 'adi_review_started',
+                 'state', 'adi_proposal_lead_id', 'adi_proposal_approval_ids.adi_status',
+                 'adi_proposal_approval_ids.adi_approved_by_name',
+                 'adi_proposal_approval_ids.adi_approved_by_id',
+                 'adi_proposal_approval_ids.adi_approval_date',
+                 'adi_proposal_approval_ids.adi_approval_authority')
+    @api.depends_context('uid')
+    def _compute_adi_can_adopt_historical(self):
+        for order in self:
+            order.adi_can_adopt_historical = bool(
+                order.adi_historical_review_classification == 'active'
+                and order.state in ('draft', 'sent')
+                and order.adi_proposal_lead_id
+                and not order.adi_review_started
+                and order._adi_has_workflow_authority()
+                and len(order.adi_proposal_approval_ids) == 3
+                and all(line.adi_approval_authority == 'legacy'
+                        for line in order.adi_proposal_approval_ids)
+                and order._adi_missing_gate() == [_("Send for Approval has not been completed")]
+            )
+
+    def action_adi_adopt_historical(self):
+        self.ensure_one()
+        self._adi_check_workflow('request')
+        if not self.adi_can_adopt_historical:
+            raise UserError(_('Only a migrated quotation with complete historical proposal approvals may be adopted.'))
+        # This is a real, current acceptance of legacy evidence, not a backdated request.
+        self._adi_start_review()
+        self._adi_post_evidence(Markup(
+            '<p><strong>Historical proposal approvals adopted</strong></p>'
+            '<p>The authorised user reviewed and accepted the migrated proposal approvals. '
+            'The current contract review process will apply to further progression.</p>'))
+        return True
 
     adi_customer_po_received_date = fields.Date(string='PO Received Date', copy=False)
     adi_proposal_first_completed_at = fields.Datetime(copy=False, readonly=True)
@@ -455,6 +501,7 @@ class SaleOrder(models.Model):
     def write(self, vals):
         protected = {'adi_pov_escalation_reason','adi_pov_action_snapshot','adi_pov_started','adi_review_started','adi_review_started_by_id','adi_pov_completed','adi_pov_completed_by_id','adi_pov_completed_date'}
         protected.update(self._adi_reporting_evidence_fields())
+        protected.update({'adi_historical_review_classification', 'adi_historical_review_summary'})
         if protected.intersection(vals):
             raise AccessError(_('Workflow evidence cannot be edited directly.'))
         if set(vals).intersection({'adi_pov_material','adi_pov_capacity','adi_pov_risk','adi_pov_commercial'}):
