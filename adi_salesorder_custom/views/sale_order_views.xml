@@ -61,7 +61,7 @@
                     <field name="adi_lifecycle_inactive" invisible="1"/>
                     <field name="adi_show_historical" invisible="1"/>
                     <div class="adi_process_guidance" invisible="not adi_show_historical or adi_historical_review_classification != 'external'"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Approved outside Odoo</span></div>
-                    <div class="adi_process_guidance" invisible="not adi_show_historical or adi_historical_review_classification in ('external', 'cancelled')"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Historical approvals. Verification checks were not recorded in Odoo.</span></div>
+                    <div class="adi_process_guidance" invisible="not adi_show_historical or adi_historical_review_classification in ('external', 'cancelled')"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Approvals (pre 31st December 2026): Data transferred from previous system.</span></div>
                     <div class="adi_process_guidance" invisible="adi_review_started or state not in ('draft', 'sent') or adi_lifecycle_inactive"><i class="fa fa-info-circle adi_process_guidance_icon"/><span>Send for Approval is required before approvals can be recorded.</span></div>
                     <!-- Proposal approvals -->
 
@@ -177,7 +177,8 @@
 
                             <field name="adi_approval_date" readonly="1"/>
 
-                            <field name="adi_approval_authority" readonly="1" optional="show"/>
+                            <field name="adi_approval_authority" readonly="1" optional="show"
+                                invisible="adi_approval_authority == 'legacy'"/>
 
                             <field name="adi_comments" readonly="parent.state not in ('draft', 'sent') or parent.adi_lifecycle_inactive"/>
 
